@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alpine slalom</title>
+<meta name="claude:search" content="Alpine slalom is a photorealistic camera-controlled skiing game for training ski form at home. You stand in front of a webcam, shift your hips to carve through slalom gates, and get scored on angulation, edge commitment, stance and fore-aft balance. Has a step-by-step basics lesson for beginners. Keeps a run log per skier comparing left and right turns, with a left/right check. You watch your skier from behind, copying your body, on a sunlit groomed run through snowy spruce with red and blue gates, a race-timing HUD and a live camera inset. Also a motion game, body-tracking ski trainer, or living-room ski simulator.">
+<meta name="description" content="Practise ski form at home. Your webcam reads your stance and a skier on a snowy slalom course copies your body.">
+<meta property="og:title" content="Alpine slalom">
+<meta property="og:description" content="Practise ski form at home with your webcam.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=Albert+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Layout: full-bleed downhill scene; race-timing blocks pinned to the corners; one start-hut panel on the left. Single daylight theme by choice. */
+  color-scheme: light;
+  --ink:#0b1b2e; --ink-2:#17314f; --snow:#f5f9fc; --ice:#cfe1ee;
+  --gate-red:#e23a2e; --gate-blue:#1e63d6; --sun:#ffc533;
+  --good:#1fae68; --warn:#ff9a1f;
+  --display:"Big Shoulders Display","Arial Narrow","Roboto Condensed",Impact,sans-serif;
+  --body:"Albert Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--ink);color:var(--snow);font-family:var(--body);font-size:16px;line-height:1.45;overflow:hidden;-webkit-font-smoothing:antialiased}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#scene{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button,select,input{font:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+
+/* start hut panel */
+.panel{position:absolute;left:clamp(16px,4vw,56px);top:50%;transform:translateY(-50%);width:min(460px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;background:rgba(11,27,46,.94);border-top:10px solid var(--gate-red);box-shadow:0 0 0 1px rgba(245,249,252,.12),0 24px 60px rgba(4,12,22,.5);padding:18px 24px 18px;display:flex;flex-direction:column;gap:11px}
+.panel.blue{border-top-color:var(--gate-blue)}
+.eyebrow{margin:0;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--ice)}
+h1,h2{font-family:var(--display);font-weight:900;text-transform:uppercase;line-height:.92;margin:0;text-wrap:balance;letter-spacing:.01em}
+h1{font-size:clamp(40px,8vw,58px)}
+h1 em{font-style:normal;color:var(--sun)}
+h2{font-size:38px}
+.lede{margin:0;max-width:46ch;color:var(--ice);font-size:15px;line-height:1.35}
+.steps{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px;counter-reset:s;font-size:15px;line-height:1.35}
+.steps li{display:grid;grid-template-columns:34px 1fr;gap:10px;align-items:start;counter-increment:s}
+.steps li::before{content:counter(s);font-family:var(--display);font-weight:900;font-size:26px;line-height:1;background:var(--snow);color:var(--ink);text-align:center;padding:4px 0 3px}
+.steps b{font-weight:600;color:var(--snow)}
+.steps span{color:var(--ice)}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+legend,.lab{padding:0;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--ice);margin-bottom:6px;display:block}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.seg label{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;padding:9px 6px;border:2px solid rgba(207,225,238,.35);font-family:var(--display);font-weight:700;font-size:20px;text-transform:uppercase;letter-spacing:.04em;cursor:pointer}
+.seg input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.seg label:has(input:checked){background:var(--snow);color:var(--ink);border-color:var(--snow)}
+.seg label:has(input:focus-visible){outline:3px solid var(--sun);outline-offset:2px}
+.mark{width:14px;height:14px;flex:none}
+.mark.green{background:#1fae68;border-radius:50%}
+.mark.blue{background:#1e63d6}
+.mark.black{background:#000;transform:rotate(45deg) scale(.85);outline:1px solid rgba(245,249,252,.6)}
+.opts{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center}
+.opts label{display:flex;gap:8px;align-items:center}
+.opts input[type=checkbox]{width:18px;height:18px;accent-color:var(--sun)}
+.range{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center}
+.range input{width:100%;accent-color:var(--sun)}
+.actions{display:flex;flex-wrap:wrap;gap:10px}
+.btn{border:2px solid var(--snow);background:transparent;color:var(--snow);padding:10px 16px;font-family:var(--display);font-weight:700;font-size:22px;text-transform:uppercase;letter-spacing:.04em;line-height:1}
+.btn:hover{background:rgba(245,249,252,.12)}
+.btn.primary{background:var(--sun);border-color:var(--sun);color:var(--ink)}
+.btn.primary:hover{background:#ffd462}
+.btn.small{font-size:17px;padding:7px 11px}
+.linkbtn{background:none;border:0;color:var(--ice);text-decoration:underline;text-underline-offset:3px;padding:0;text-align:left;align-self:flex-start}
+.linkbtn:hover{color:var(--snow)}
+.note{margin:0;padding:10px 12px;background:rgba(255,154,31,.16);border-left:4px solid var(--warn);color:var(--snow)}
+.fine{margin:0;font-size:13.5px;color:var(--ice)}
+.bests{font-variant-numeric:tabular-nums;font-size:14px;color:var(--ice);margin:0}
+
+/* HUD */
+#hud{position:absolute;inset:0;pointer-events:none}
+.blk{position:absolute;background:var(--ink);color:var(--snow);padding:1.2vmin 1.8vmin 1vmin;font-family:var(--display);font-weight:900;text-transform:uppercase;line-height:.95;font-variant-numeric:tabular-nums}
+.blk .tag{font-size:max(12px,2vmin);letter-spacing:.14em;font-weight:700;color:var(--ice)}
+.blk .big{font-size:max(34px,8.2vmin)}
+.blk .mid{font-size:max(22px,4.6vmin);color:var(--sun)}
+.hud-tl{left:2vmin;top:2vmin;border-left:1.2vmin solid var(--gate-red)}
+.hud-tr{right:2vmin;top:2vmin;text-align:right;border-right:1.2vmin solid var(--gate-blue)}
+.hud-tr .mid{color:var(--ice);font-size:max(14px,2.4vmin);letter-spacing:.08em;font-weight:700}
+.meters{position:absolute;right:2vmin;top:42%;transform:translateY(-50%);display:flex;gap:2.2vmin;background:rgba(11,27,46,.86);padding:1.6vmin 1.8vmin 1.2vmin}
+.meter{display:flex;flex-direction:column;align-items:center;gap:1vmin;width:10.5vmin}
+.meter .track{position:relative;width:1.6vmin;height:26vmin;background:rgba(207,225,238,.28)}
+.meter .zone{position:absolute;left:-.7vmin;right:-.7vmin;background:var(--good);opacity:.85}
+.meter .dot{position:absolute;left:50%;width:4.4vmin;height:1.5vmin;margin-left:-2.2vmin;margin-bottom:-.75vmin;background:var(--snow);box-shadow:0 0 0 .4vmin var(--ink);transition:bottom .08s linear}
+.meter.off .dot{opacity:.3}
+.meter .ml{font-family:var(--display);font-weight:700;font-size:max(10px,1.75vmin);letter-spacing:.06em;text-transform:uppercase;text-align:center;line-height:1}
+.meter .ends{display:flex;flex-direction:column;justify-content:space-between;position:absolute;left:2.2vmin;top:0;bottom:0;font-size:max(9px,1.35vmin);color:var(--ice);white-space:nowrap;text-transform:uppercase;letter-spacing:.06em;line-height:1}
+#cue{position:absolute;left:50%;top:2.4vmin;transform:translateX(-50%);max-width:calc(100% - 78vmin);min-width:min(60vw,40vmin);background:var(--sun);color:var(--ink);font-family:var(--display);font-weight:900;text-transform:uppercase;font-size:max(26px,6.4vmin);line-height:1;padding:1.4vmin 2.6vmin 1.1vmin;text-align:center;opacity:0;transition:opacity .25s}
+#cue.on{opacity:1}
+#cue.good{background:var(--good);color:#fff}
+#leanbar{position:absolute;left:50%;bottom:3.2vmin;transform:translateX(-50%);width:min(56vw,70vmin);height:1.2vmin;background:rgba(11,27,46,.8)}
+#leanbar::after{content:"";position:absolute;left:50%;top:-1vmin;bottom:-1vmin;width:2px;background:var(--snow);margin-left:-1px}
+#leandot{position:absolute;top:-1.3vmin;width:3.8vmin;height:3.8vmin;margin-left:-1.9vmin;background:var(--sun);border:.5vmin solid var(--ink);border-radius:50%;left:50%}
+
+#ghost{position:absolute;top:-2vmin;width:5.2vmin;height:5.2vmin;margin-left:-2.6vmin;border:.6vmin solid var(--snow);border-radius:50%;left:50%;box-shadow:0 0 0 .25vmin rgba(11,27,46,.7),inset 0 0 0 .25vmin rgba(11,27,46,.7)}
+#ghost.hit{border-color:var(--good)}
+#lsn{width:min(70vw,460px);height:max(12px,2vmin);background:rgba(11,27,46,.86);border:2px solid var(--snow)}
+#lsnFill{height:100%;width:0;background:var(--good)}
+#lsnTip{font-family:var(--display);font-weight:900;text-transform:uppercase;font-size:clamp(24px,5.4vmin,56px);line-height:1;background:var(--sun);color:var(--ink);padding:1vmin 2vmin .7vmin}
+#lsnTip.good{background:var(--good);color:#fff}
+.lesson .hud-tl,.lesson .hud-tr{display:none}
+#setup.brief>div:not(.actions),#setup.brief .chips{display:none}
+/* centre banner for calibration, countdown, pause */
+#banner{position:absolute;left:50%;top:9%;transform:translateX(-50%);width:min(92vw,900px);text-align:center;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:1.2vmin}
+#banMain{font-family:var(--display);font-weight:900;text-transform:uppercase;font-size:clamp(40px,10vmin,120px);line-height:.92;background:var(--ink);color:var(--snow);padding:1.4vmin 3vmin 1vmin;text-wrap:balance}
+#banMain.count{font-size:clamp(90px,30vmin,300px);background:var(--sun);color:var(--ink);padding:0 6vmin}
+#banSub{font-size:clamp(16px,3vmin,30px);font-weight:600;background:rgba(11,27,46,.86);padding:.8vmin 2vmin;max-width:46ch}
+#banMain:empty,#banSub:empty{display:none}
+
+/* camera dock */
+#dock{position:absolute;left:2vmin;bottom:2vmin;display:flex;gap:1.2vmin;align-items:flex-end;pointer-events:none}
+.pip{position:relative;width:clamp(120px,19vw,250px);background:var(--ink);border:3px solid var(--ink)}
+#dock.big{right:calc(2vmin + 356px)}
+#dock.big .pip{flex:1 1 0;width:auto;max-width:460px;min-width:0}
+.pip canvas{display:block;width:100%;height:auto}
+.pip .ptag{position:absolute;left:0;top:0;background:var(--ink);color:var(--snow);font-family:var(--display);font-weight:700;font-size:14px;letter-spacing:.1em;text-transform:uppercase;padding:2px 8px 1px;display:flex;gap:6px;align-items:center}
+.live{width:8px;height:8px;border-radius:50%;background:var(--gate-red);animation:blink 1.4s steps(2) infinite}
+@keyframes blink{50%{opacity:.25}}
+
+/* setup card during calibration */
+#setup{position:absolute;right:2vmin;bottom:2vmin;width:min(340px,calc(100% - 32px));background:rgba(11,27,46,.94);border-top:8px solid var(--gate-blue);padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+#setup select{width:100%;padding:7px 8px;background:var(--snow);color:var(--ink);border:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.chip{font-size:13px;padding:3px 9px;border:1.5px solid rgba(207,225,238,.45);color:var(--ice)}
+.chip.ok{border-color:var(--good);color:#fff;background:rgba(31,174,104,.28)}
+.chip.no{border-color:var(--warn);color:#fff;background:rgba(255,154,31,.22)}
+
+/* results */
+#results{width:min(520px,calc(100% - 32px));left:auto;right:clamp(16px,4vw,56px)}
+.rtop{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:var(--snow);color:var(--ink);padding:8px 10px 6px;font-family:var(--display);font-weight:900;text-transform:uppercase;line-height:.95}
+.stat .tag{font-size:13px;letter-spacing:.12em;font-weight:700;color:var(--ink-2)}
+.stat .v{font-size:40px;font-variant-numeric:tabular-nums}
+.stat .s{font-family:var(--body);font-weight:600;font-size:12.5px;text-transform:none;color:var(--ink-2)}
+.bars{display:flex;flex-direction:column;gap:7px}
+.bar{display:grid;grid-template-columns:118px 1fr 34px;gap:10px;align-items:center;font-size:14.5px}
+.bar .bt{height:12px;background:rgba(207,225,238,.22)}
+.bar .bf{height:100%;background:var(--sun)}
+.bar .bf.lo{background:var(--warn)}
+.bar .bf.hi{background:var(--good)}
+.bar .bn{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.tip{margin:0;padding:10px 12px;background:rgba(255,197,51,.14);border-left:4px solid var(--sun)}
+.tip b{display:block;font-family:var(--display);font-size:20px;text-transform:uppercase;letter-spacing:.04em}
+
+/* players, run log, left/right check */
+.who{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center}
+.who input,#setup input[type=text]{width:100%;padding:7px 9px;background:var(--snow);color:var(--ink);border:0;font-weight:600}
+.links{display:flex;flex-wrap:wrap;gap:6px 18px}
+#logP,#checkP{width:min(620px,calc(100% - 32px))}
+.logwrap{overflow-x:auto}
+.log{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+.log th{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--ice);font-weight:600;text-align:right;padding:4px 8px;white-space:nowrap}
+.log td{padding:7px 8px;border-top:1px solid rgba(207,225,238,.2);text-align:right;white-space:nowrap}
+.log th:first-child,.log td:first-child{text-align:left;padding-left:0}
+.log td small{display:block;color:var(--ice);font-size:12.5px}
+.log .weak{color:var(--sun);font-weight:600}
+.log td.wide{text-align:left;white-space:normal}
+
+/* side-camera device */
+#sideDev{position:absolute;inset:0;background:var(--ink);display:flex;flex-direction:column;align-items:center;gap:12px;padding:16px;overflow:auto}
+#sideDev .wrap{position:relative;width:min(100%,560px)}
+#sideDev canvas{width:100%;height:auto;display:block;background:#000}
+#sdMsg{font-family:var(--display);font-weight:900;text-transform:uppercase;font-size:clamp(30px,8vw,56px);line-height:.95;text-align:center;margin:0;text-wrap:balance}
+#sdSub{margin:0;text-align:center;color:var(--ice);max-width:44ch}
+@media (max-width:560px){
+  .panel{left:16px;padding:18px 16px}
+  .meters{top:50%}
+  #cue{top:24vmin;max-width:92vw}
+  #setup{left:16px;right:16px;width:auto}
+  #dock.big{right:16px;bottom:auto;top:34%}
+  #results{right:16px}
+}
+
+/* photoreal view */
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;opacity:0;transition:opacity .6s}
+#gl.on{opacity:1}
+#mark3{position:absolute;left:0;top:0;width:0;height:0;border:1.5vmin solid transparent;border-top:2.2vmin solid var(--sun);border-bottom:0;filter:drop-shadow(0 .2vmin .3vmin rgba(4,12,22,.6));pointer-events:none;will-change:transform}
+#pops3{position:absolute;left:0;top:0;pointer-events:none;font-family:var(--display);font-weight:900;font-size:7vmin;line-height:1;text-shadow:0 .3vmin .8vmin rgba(4,12,22,.75);will-change:transform}
+#load3{position:absolute;right:16px;bottom:16px;background:var(--ink);color:var(--snow);padding:8px 14px;font-variant-numeric:tabular-nums;font-weight:600}
+</style>
+</head>
+<body>
+<canvas id="scene" aria-label="Downhill view of the slalom course"></canvas>
+
+<canvas id="gl" aria-hidden="true"></canvas>
+<div id="mark3" hidden></div><div id="pops3" hidden></div>
+<p id="load3" role="status">Loading the mountain</p>
+
+<div id="hud" hidden>
+  <div class="blk hud-tl"><div class="tag">Gate</div><div class="big" id="hGate">00/24</div><div class="mid" id="hTime">0:00.0</div></div>
+  <div class="blk hud-tr"><div class="tag">Form</div><div class="big" id="hForm">--</div><div class="mid" id="hTurn">&nbsp;</div></div>
+  <div class="meters" id="meters">
+    <div class="meter off" id="mAng"><div class="track"><div class="zone"></div><div class="dot"></div></div><div class="ml">Shoulders</div></div>
+    <div class="meter off" id="mFlex"><div class="track"><div class="zone"></div><div class="dot"></div></div><div class="ml">Flex</div></div>
+    <div class="meter off" id="mBal" hidden><div class="track"><div class="zone"></div><div class="dot"></div></div><div class="ml">Fore-aft</div></div>
+  </div>
+  <div id="cue" role="status" aria-live="polite"></div>
+  <div id="leanbar"><div id="ghost"></div><div id="leandot"></div></div>
+</div>
+
+<div id="banner"><div id="banMain"></div><div id="banSub"></div><div id="lsn" hidden><div id="lsnFill"></div></div><div id="lsnTip" role="status" aria-live="polite" hidden></div></div>
+
+<div id="dock" hidden>
+  <div class="pip" id="pipF"><canvas id="pipFront" width="320" height="180"></canvas><div class="ptag"><span class="live"></span>Front</div></div>
+  <div class="pip" id="pipS" hidden><canvas id="pipSide" width="320" height="180"></canvas><div class="ptag"><span class="live"></span>Side</div></div>
+</div>
+
+<section id="menu" class="panel" aria-labelledby="title">
+  <p class="eyebrow">Ski-form training, off snow</p>
+  <h1 id="title">Alpine <em>slalom</em></h1>
+  <p class="lede">The skier in front of you copies your body. Shift your hips to carve through the gates, and get scored on the form you want on snow.</p>
+  <ol class="steps">
+    <li><span><b>Set up.</b> Put this screen 2 to 3 m away with the camera near waist height. Head to feet must be in view.</span></li>
+    <li><span><b>Scan.</b> Step out of view for a few seconds while the game learns your backdrop.</span></li>
+    <li><span><b>Ski.</b> Feet hip-width, knees soft. Push your hips into each turn and keep your shoulders level.</span></li>
+  </ol>
+  <fieldset>
+    <legend>Course</legend>
+    <div class="seg">
+      <label><input type="radio" name="level" id="lvGreen" value="green"><span class="mark green"></span>Green</label>
+      <label><input type="radio" name="level" id="lvBlue" value="blue"><span class="mark blue"></span>Blue</label>
+      <label><input type="radio" name="level" id="lvBlack" value="black"><span class="mark black"></span>Black</label>
+    </div>
+  </fieldset>
+  <div class="who"><label class="lab" for="optWho" style="margin:0">Skier</label><input type="text" id="optWho" maxlength="20" autocomplete="off" spellcheck="false"></div>
+  <div class="actions">
+    <button class="btn primary" id="btnCam" type="button">Start camera</button>
+    <button class="btn" id="btnLearn" type="button">Learn the basics</button>
+  </div>
+  <div class="opts">
+    <label for="optSound"><input type="checkbox" id="optSound"> Sound</label>
+    <label for="optVoice"><input type="checkbox" id="optVoice"> Spoken coaching</label>
+    <label for="optTel"><input type="checkbox" id="optTel" aria-describedby="telHelp"> Save run data</label>
+  </div>
+  <div class="range"><label class="lab" for="optSens" style="margin:0">Steering</label><input type="range" id="optSens" min="0.6" max="1.6" step="0.1" aria-describedby="sensHelp"></div>
+  <p class="note" id="camNote" hidden></p>
+  <div class="links"><button class="linkbtn" id="btnKeys" type="button">Try without camera</button><button class="linkbtn" id="btnLog" type="button">Run log</button><button class="linkbtn" id="btnSide" type="button">Use this device as the side camera</button></div>
+  <p class="fine" id="sensHelp">Tracking reads your outline against the scanned backdrop, so steady light and a top that stands out from the wall help a lot. Video stays on this device. Without a camera, arrow keys or a sideways drag steer.</p>
+  <p class="fine" id="telHelp">Run data is body measurements plus a rough outline of your shape at each turn, never pictures. It is stored with this page so left and right can be compared later.</p>
+  <p class="bests" id="bests"></p>
+</section>
+
+<aside id="setup" hidden aria-label="Camera setup">
+  <div><label class="lab" for="setWho">Skier</label><input type="text" id="setWho" maxlength="20" autocomplete="off" spellcheck="false"></div>
+  <div><label class="lab" for="selFront">Front camera</label><select id="selFront"></select></div>
+  <div><label class="lab" for="selSide">Side camera</label><select id="selSide"></select></div>
+  <ul class="chips" id="chips"></ul>
+  <div class="actions">
+    <button class="btn small primary" id="btnGo" type="button" hidden>Start run</button>
+    <button class="btn small" id="btnSkip" type="button" hidden>Skip this step</button>
+    <button class="btn small" id="btnBasics" type="button" hidden>Learn the basics</button>
+    <button class="btn small" id="btnCheck" type="button" hidden>Left/right check</button>
+    <button class="btn small" id="btnRescan" type="button">Rescan backdrop</button>
+    <button class="btn small" id="btnFlip" type="button" hidden>Flip side view</button>
+    <button class="btn small" id="btnMenu" type="button">Menu</button>
+  </div>
+</aside>
+
+<section id="results" class="panel blue" hidden aria-labelledby="resTitle">
+  <p class="eyebrow" id="resEyebrow">Run complete</p>
+  <h2 id="resTitle">Finish</h2>
+  <div class="rtop" id="resTop"></div>
+  <div class="bars" id="resBars"></div>
+  <p class="fine" id="resLR"></p>
+  <p class="tip" id="resTip"></p>
+  <div class="actions">
+    <button class="btn primary" id="btnAgain" type="button">Run again</button>
+    <button class="btn" id="btnSwap" type="button">Swap skier</button>
+    <button class="btn" id="btnResMenu" type="button">Menu</button>
+  </div>
+  <button class="linkbtn" id="btnResCheck" type="button">Is it me or the camera? Run the left/right check</button>
+  <p class="fine" id="resHint"></p>
+</section>
+
+<section id="checkP" class="panel" hidden aria-labelledby="ckTitle">
+  <p class="eyebrow" id="ckEyebrow">Left/right check</p>
+  <h2 id="ckTitle"></h2>
+  <p class="lede" id="ckText"></p>
+  <div class="logwrap"><table class="log"><thead><tr><th>Hip shift, % of height</th><th>Your left</th><th>Your right</th></tr></thead><tbody id="ckRows"></tbody></table></div>
+  <p class="tip" id="ckTip"></p>
+  <div class="actions">
+    <button class="btn primary" id="btnCkBack" type="button">Back to the course</button>
+    <button class="btn" id="btnCkAgain" type="button">Check again</button>
+    <button class="btn" id="btnCkMenu" type="button">Menu</button>
+  </div>
+</section>
+
+<section id="logP" class="panel blue" hidden aria-labelledby="logTitle">
+  <h2 id="logTitle">Run log</h2>
+  <p class="fine" id="logMsg"></p>
+  <div class="logwrap"><table class="log"><thead><tr><th>Run</th><th>Form</th><th>Left shift</th><th>Right shift</th><th>Missed L / R</th><th>Tracking</th></tr></thead><tbody id="logRows"></tbody></table></div>
+  <p class="fine">Shift is how far your hips travel in a turn, as a share of your height. The weaker side is in yellow when the gap is over 15%.</p>
+  <div class="actions"><button class="btn" id="btnLogMenu" type="button">Menu</button></div>
+</section>
+
+<section id="sideDev" hidden aria-label="Side camera">
+  <p class="eyebrow">Side camera for Alpine slalom</p>
+  <p id="sdMsg">Starting camera</p>
+  <p id="sdSub"></p>
+  <div class="wrap"><canvas id="sdPrev" width="320" height="240"></canvas></div>
+  <ul class="chips" id="sdChips"></ul>
+  <div class="actions">
+    <button class="btn small" id="sdRescan" type="button">Rescan backdrop</button>
+    <button class="btn small" id="sdFlip" type="button">Flip direction</button>
+    <button class="btn small" id="sdSwitch" type="button">Switch camera</button>
+    <button class="btn small" id="sdStop" type="button">Stop</button>
+  </div>
+  <p class="fine">Stand this device to your side at 90 degrees to the game screen, 2 to 3 m away, with your whole body in view. Keep this page open; the game picks it up when both devices have this page open under your account.</p>
+</section>
+
+<script src="skier.js"></script>
+<script src="scene.js"></script>
+<script>
+'use strict';
+/* ================= helpers ================= */
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t;
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+function rng(seed){let a=seed>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const fmtTime=t=>{const m=Math.floor(t/60),s=t-m*60;return m+':'+(s<10?'0':'')+s.toFixed(1)};
+const median=v=>{if(!v.length)return NaN;v.sort((p,q)=>p-q);return v[v.length>>1]};
+const mean=v=>v.length?v.reduce((a,b)=>a+b,0)/v.length:null;
+
+/* ================= settings ================= */
+const settings=Object.assign({level:'blue',sens:1,sound:true,voice:true,frontId:'',sideId:'none',who:'Player 1',players:['Player 1'],tel:true},store.get('dryland.settings',{}));
+const saveSettings=()=>store.set('dryland.settings',settings);
+
+/* ================= audio ================= */
+let AC=null;
+function audio(){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){AC=null}}
+function beep(f,d,type,vol,force){if(!AC||(!settings.sound&&!force))return;try{const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime;o.type=type||'sine';o.frequency.value=f;g.gain.setValueAtTime(vol||.14,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d+.03)}catch(e){}}
+function say(t,force){if((!settings.voice&&!force)||!t)return;try{const u=new SpeechSynthesisUtterance(t);u.rate=1.05;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+
+/* smooths a reading without much lag: slow when still, quick when moving, and never faster than a person can move */
+class Smooth{constructor(){this.x=0;this.dx=0;this.on=false;this.b=[]}
+  push(v,dt,vmax){this.b.push(v);if(this.b.length>3)this.b.shift();v=median(this.b.slice());if(!this.on){this.on=true;this.x=v;this.dx=0;return v}
+    v=this.x+clamp(v-this.x,-vmax*dt,vmax*dt);const al=c=>{const r=6.283*c*dt;return r/(r+1)};const d=(v-this.x)/dt;this.dx+=(d-this.dx)*al(1);this.x+=(v-this.x)*al(2.2+16*Math.abs(this.dx));return this.x}
+  set(v){this.x=v;this.dx=0;this.b=[v];this.on=true}}
+
+/* ================= outline tracker =================
+   Learns the empty backdrop, then finds the player as the largest changed region.
+   From the outline it reads three points (feet, pelvis, head and shoulders) and the outline height.
+   mode 'front': mirrored, measures sideways hip and shoulder shift. mode 'side': measures fore-aft balance. */
+class SilTracker{
+  constructor(mode){this.mode=mode;this.mirror=mode==='front';this.W=320;this.H=0;this.cv=document.createElement('canvas');this.ctx=this.cv.getContext('2d',{willReadFrequently:true});
+    this.bg=null;this.scanning=false;this.base=null;this.raw=null;this.hist=[];this.m={ok:false,present:false,hip:0,sh:0,flex:1,c:0,phi:0};this.gain=1;this.bbox=null;this.thr=42;this.lastT=-1;this.fc=0;this.dirScore=0;this.flip=1;this.miss=0;this.none=true;this.gv=new Float32Array(1200)}
+  ensure(video){const vw=video.videoWidth,vh=video.videoHeight;if(!vw||!vh)return false;const H=clamp(Math.round(this.W*vh/vw),90,480);
+    if(H!==this.H){this.H=H;this.cv.width=this.W;this.cv.height=H;const n=this.W*H;this.tmp=new Uint8Array(n);this.weak=new Uint8Array(n);this.mask=new Uint8Array(n);this.fg=new Uint8Array(n);this.lab=new Int32Array(n);this.stack=new Int32Array(n);
+      this.rc=new Float32Array(H);this.rm=new Float32Array(H);this.rn=new Int32Array(H);this.rmn=new Int16Array(H);this.rmx=new Int16Array(H);this.bg=null;this.base=null;this.acc=null}
+    return true}
+  grab(video){if(!this.ensure(video))return false;const c=this.ctx;c.save();if(this.mirror){c.translate(this.W,0);c.scale(-1,1)}c.drawImage(video,0,0,this.W,this.H);c.restore();this.px=c.getImageData(0,0,this.W,this.H).data;return true}
+  scanBegin(){this.scanning=true;this.acc=null;this.accN=0;this.base=null;this.m.ok=false;this.nz=0;this.nzN=0}
+  scanEnd(){this.scanning=false;if(this.acc&&this.accN>0){const n=this.acc.length,b=new Float32Array(n);for(let i=0;i<n;i++)b[i]=this.acc[i]/this.accN;this.bg=b;this.gain=1;this.bbox=null;this.hist=[];if(this.nzN)this.thr=clamp(15+3.6*this.nz/this.nzN,24,85)}}
+  update(video){
+    if(!video||video.readyState<2)return false;const t=video.currentTime;if(t===this.lastT)return false;if(video.requestVideoFrameCallback){if(!this.vfc){this.vfc=true;const v=video,f=()=>{this.newFrame=true;v.requestVideoFrameCallback(f)};this.newFrame=true;v.requestVideoFrameCallback(f)}if(!this.newFrame)return false;this.newFrame=false}this.lastT=t;if(!this.grab(video))return false;
+    if(this.scanning){const n=this.W*this.H;if(!this.acc||this.acc.length!==n*3){this.acc=new Float32Array(n*3);this.accN=0}const a=this.acc,p=this.px;for(let i=0,j=0,b=0;i<n;i++,j+=4,b+=3){a[b]+=p[j];a[b+1]+=p[j+1];a[b+2]+=p[j+2]}
+      {/* frame-to-frame flicker sets how big a change counts as the player */const W=this.W,H=this.H,gl=this.gl||(this.gl=new Float32Array(4000));let k=0,d=0;for(let y=2;y<H;y+=5)for(let x=2;x<W;x+=5){if(k>=4000)break;const j=(y*W+x)*4,l=p[j]+p[j+1]+p[j+2];if(this.accN>0)d+=Math.abs(l-gl[k]);gl[k++]=l}if(this.accN>0&&k){this.nz+=d/k;this.nzN++}}
+      this.accN++;return true}
+    if(!this.bg){this.raw=null;this.m.ok=false;this.m.present=false;return true}
+    this.segment();const r=this.measure();this.raw=r;this.hist.push(r);if(this.hist.length>20)this.hist.shift();this.normalize(r);if(++this.fc%4===0)this.adapt();return true}
+  segment(){
+    const W=this.W,H=this.H,n=W*H,px=this.px,bg=this.bg,tmp=this.tmp,mask=this.mask,fg=this.fg;
+    /* exposure drift: compare a sparse grid of backdrop pixels with the scan */
+    {const bb=this.bbox,v=this.gv;let k=0;for(let y=3;y<H;y+=6)for(let x=3;x<W;x+=6){if(bb&&x>bb.x0-14&&x<bb.x1+14&&y>bb.y0-14)continue;const i=y*W+x,b=i*3,l0=bg[b]+bg[b+1]+bg[b+2];if(l0<90)continue;if(k<1200)v[k++]=(px[i*4]+px[i*4+1]+px[i*4+2])/l0}
+      if(k>40){const a=Array.from(v.subarray(0,k)).sort((p,q)=>p-q);this.gain=lerp(this.gain,clamp(a[k>>1],.6,1.6),.3)}}
+    const g=this.gain,T=this.thr,weak=this.weak;
+    for(let i=0,j=0,b=0;i<n;i++,j+=4,b+=3){const r=px[j],gr=px[j+1],bl=px[j+2],r0=bg[b]*g,g0=bg[b+1]*g,b0=bg[b+2]*g;let f=0;const df=Math.abs(r-r0)+Math.abs(gr-g0)+Math.abs(bl-b0);weak[i]=df>T*.55?1:0;
+      if(df>T){f=1;const s=r+gr+bl,s0=r0+g0+b0;
+        /* cast shadows: darker, same hue. Leave them in the backdrop. */
+        if(s0>75&&s<s0&&s>s0*.6){if(Math.abs(r/s-r0/s0)+Math.abs(gr/s-g0/s0)<.028)f=0}}
+      tmp[i]=f}
+    mask.fill(0);
+    for(let y=1;y<H-1;y++){const o=y*W;for(let x=1;x<W-1;x++){const i=o+x;if(tmp[i-W-1]+tmp[i-W]+tmp[i-W+1]+tmp[i-1]+tmp[i]+tmp[i+1]+tmp[i+W-1]+tmp[i+W]+tmp[i+W+1]>=5)mask[i]=1}}
+    const lab=this.lab,stack=this.stack;lab.fill(0);const comps=[];let nl=0;
+    for(let i=0;i<n;i++){if(!mask[i]||lab[i])continue;nl++;let sp=0,area=0,x0=W,x1=0,y0=H,y1=0;stack[sp++]=i;lab[i]=nl;
+      while(sp){const p=stack[--sp],x=p%W,y=(p-x)/W;area++;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
+        if(x>0&&mask[p-1]&&!lab[p-1]){lab[p-1]=nl;stack[sp++]=p-1}
+        if(x<W-1&&mask[p+1]&&!lab[p+1]){lab[p+1]=nl;stack[sp++]=p+1}
+        if(y>0&&mask[p-W]&&!lab[p-W]){lab[p-W]=nl;stack[sp++]=p-W}
+        if(y<H-1&&mask[p+W]&&!lab[p+W]){lab[p+W]=nl;stack[sp++]=p+W}}
+      comps.push({id:nl,area,x0,x1,y0,y1})}
+    /* A person is a tall column of pieces, not always one solid shape: clothes that match the wall leave gaps.
+       A pet or a chair is low and wide, so height counts as much as size. */
+    const bits=comps.filter(c=>c.area>n*.0012);let best=null;const near=W*.125;
+    for(const c of bits){const cx=(c.x0+c.x1)/2,g={a:0,x0:W,x1:0,y0:H,y1:0,m:[]};for(const o of bits){const ox=(o.x0+o.x1)/2;if(o.x1<cx-near||o.x0>cx+near)continue;if(Math.abs(ox-cx)>near*1.6)continue;g.a+=o.area;g.m.push(o);g.x0=Math.min(g.x0,o.x0);g.x1=Math.max(g.x1,o.x1);g.y0=Math.min(g.y0,o.y0);g.y1=Math.max(g.y1,o.y1)}
+      const last=this.bbox?(this.bbox.x0+this.bbox.x1)/2:null;g.s=g.a*Math.pow((g.y1-g.y0)/H,1.5)*(last==null?1:Math.exp(-Math.abs((g.x0+g.x1)/2-last)/(W*.3)));if(!best||g.s>best.s)best=g}
+    if(!best||best.a<n*.008||best.y1-best.y0<H*.22){fg.fill(0);if(++this.miss>12)this.bbox=null;this.none=true;return false}
+    this.none=false;this.miss=0;const keep=new Uint8Array(nl+1);for(const o of best.m)keep[o.id]=1;const bb={x0:best.x0,x1:best.x1,y0:best.y0,y1:best.y1};
+    for(let i=0;i<n;i++)fg[i]=keep[lab[i]];
+    this.bbox=bb;return true}
+  measure(){
+    const W=this.W,H=this.H,fg=this.fg,bb=this.bbox,r={ok:false};if(!bb||this.none)return r;
+    const rc=this.rc,rn=this.rn,mn=this.rmn,mx=this.rmx;let cnt=0,sx=0,yTop=-1,yBot=-1;
+    for(let y=bb.y0;y<=bb.y1;y++){const o=y*W;let c=0,s=0,a=-1,b=-1,q0=-1,bl=0,bm=0;for(let x=bb.x0;x<=bb.x1+1;x++){if(x<=bb.x1&&fg[o+x]){c++;s+=x;if(a<0)a=x;b=x;if(q0<0)q0=x}else if(q0>=0){if(x-q0>bl){bl=x-q0;bm=(x-1+q0)/2}q0=-1}}
+      rn[y]=c;if(c>=3){rc[y]=s/c;this.rm[y]=bm;mn[y]=a;mx[y]=b;cnt+=c;sx+=s;if(yTop<0)yTop=y;yBot=y}}
+    if(yTop<0)return r;const Hpx=yBot-yTop+1;if(Hpx<H*.25)return r;
+    const band=(f0,f1,fn)=>{const v=[],a=yTop+Math.round(f0*(Hpx-1)),b=yTop+Math.round(f1*(Hpx-1));for(let y=a;y<=b;y++)if(rn[y]>=3)v.push(fn(y));return median(v)};
+    /* Hips and shoulders are found by distance down from the head, using standing height, so losing the feet cannot move them. */
+    const Hr=this.base&&this.mode==='front'?clamp(Hpx,this.base.H*.82,this.base.H*1.04):Hpx,rm=this.rm;
+    const fix=(f0,f1)=>{const v=[],a=yTop+Math.round(f0*Hr),b=Math.min(H-1,yTop+Math.round(f1*Hr));for(let y=a;y<=b;y++)if(rn[y]>=3)v.push(rm[y]);return median(v)};
+    const front=this.mode==='front',S=front?fix(.02,.16):band(.05,.22,y=>rc[y]);let P,F=band(.90,.98,y=>(mn[y]+mx[y])/2);
+    if(front){if(!(S===S))return r;
+      /* raised hands: something on BOTH sides of the head, at head height or above. Hands count even when the sleeves blend into the wall. */
+      if(this.base){const B=this.base,HB=B.H;if(this.headX==null||yTop>B.top-.03*HB)this.headX=S;const wk=this.weak,ms=this.mask,y0=Math.max(1,Math.round(B.top-.32*HB)),y1=Math.min(H-2,Math.round(Math.max(B.top,Math.min(yTop,B.top+.12*HB))+.12*HB)),side=(a,b)=>{let c=0;const x0=Math.max(1,Math.round(a)),x1=Math.min(W-2,Math.round(b));for(let y=y0;y<=y1;y++){const o=y*W;for(let x=x0;x<=x1;x++){const i=o+x;if(ms[i])c++;else if(wk[i]&&wk[i-1]+wk[i+1]+wk[i-W]+wk[i+W]>=3)c+=.6}}return c/HB/HB},hx=this.headX;
+        const l=side(hx-.36*HB,hx-.085*HB),q=side(hx+.085*HB,hx+.36*HB),ab=this.armB||(this.armB=[0,0]);r.arm=Math.min(l-ab[0],q-ab[1])>.0016;if(!r.arm){ab[0]+=(Math.min(l,.004)-ab[0])*.01;ab[1]+=(Math.min(q,.004)-ab[1])*.01}}
+      /* Hips are read twice: at the waist, where faint differences from the wall also count, and at the thighs.
+         Clothes that match the wall can hide one of them; each has its own centre, so switching causes no jump. */
+      const wk=this.weak,look=(f0,f1,cx,hw,faint)=>{const a=yTop+Math.round(f0*Hr),b=Math.min(H-1,yTop+Math.round(f1*Hr)),x0=Math.max(1,Math.round(cx-hw)),x1=Math.min(W-2,Math.round(cx+hw));let sw=0,rows=0;const col=this.col||(this.col=new Float32Array(W));col.fill(0);for(let y=a;y<=b;y++){const o=y*W;rows++;for(let x=x0;x<=x1;x++){const i=o+x;let w=fg[i];if(!w&&faint&&wk[i]&&wk[i-1]+wk[i+1]+wk[i-W]+wk[i+W]>=3)w=.5;if(w){col[x]+=w;sw+=w}}}
+        /* middle of the span holding the central 84% of the body's pixels */let t=0,l=NaN,q=NaN,sm=0;for(let x=x0;x<=x1;x++){t+=col[x];sm+=col[x]*x;if(l!==l&&t>=sw*.08)l=x;if(q!==q&&t>=sw*.92)q=x}return{x:sw?(this.camo?((l+q)/2)*.7+sm/sw*.3:sm/sw):NaN,w:rows?sw/rows/Hr:0}},seek=(f0,f1,cx,hw,faint)=>{let q=look(f0,f1,cx,hw,faint);for(let k=0;k<3&&q.x===q.x&&Math.abs(q.x-cx)>.6;k++){cx=clamp(q.x+(q.x-cx)*.5,S-.26*Hr,S+.26*Hr);q=look(f0,f1,cx,hw,faint)}return q};
+      const g0=this.pAbs===this.pAbs&&this.pAbs!=null?clamp(this.pAbs*.65+(S+(this.home&&this.home.P!=null?this.home.P-this.home.S:0))*.35,S-.2*Hr,S+.2*Hr):S,sm01=(a,b,v)=>{v=clamp((v-a)/(b-a),0,1);return v*v*(3-2*v)};
+      const th=seek(.58,.72,g0,.25*Hr,false),wa=seek(.43,.56,th.w>.06?S*.35+th.x*.65:g0,.17*Hr,true);
+      r.cw=wa.x===wa.x?sm01(.07,.15,wa.w):0;r.ct=th.x===th.x?sm01(.05,.11,th.w)*.85:0;r.wa=r.cw>.05?wa.x:NaN;r.th=r.ct>.05?th.x:NaN;P=r.cw>.3?wa.x:r.ct>.2?th.x:S;r.torso01=look(.22,.42,S*.6+P*.4,.17*Hr,false).w}
+    else P=band(.42,.52,y=>rc[y]);
+    if(!(S===S&&P===P))return r;const noF=!(F===F);if(noF)F=P;
+    /* feet count as seen only when they sit under the body and the legs reach them */
+    {let gap=0;for(let y=yTop+Math.round(.55*Hpx);y<yBot;y++)if(rn[y]<3)gap++;r.feet=!noF&&Math.abs(F-P)<.2*Hpx&&gap<.05*Hpx&&band(.86,.97,y=>mx[y]-mn[y])>.05*Hpx}
+    const com=sx/cnt,ank=band(.78,.87,y=>rc[y]),tmn=band(.95,1,y=>mn[y]),tmx=band(.95,1,y=>mx[y]),sw=band(.93,.99,y=>mx[y]-mn[y]);
+    r.ok=true;r.Hpx=Hpx;r.yTop=yTop;r.yBot=yBot;r.S=S;r.P=P;r.F=F;r.com=com;
+    r.hipOff=(P-F)/Hpx;r.shOff=(S-F)/Hpx;r.comOff=(com-F)/Hpx;r.torso=(S-P)/Hpx;r.stance=sw/Hpx;
+    r.toe=ank===ank&&tmn===tmn?((tmx-ank)-(ank-tmn))/Hpx:0;r.cutTop=yTop<=2;r.cutBot=yBot>=H-3;r.hfrac=Hpx/H;return r}
+  outline(){/* left and right edge at 24 heights, relative to the hips, in thousandths of standing height */
+    const r=this.raw;if(!r||!r.ok||!r.Hpx)return null;const l=[],q=[],N=24;for(let i=0;i<N;i++){const y=Math.round(r.yTop+(r.Hpx-1)*i/(N-1));const on=this.rn[y]>=3;l.push(on?Math.round((this.rmn[y]-r.P)/r.Hpx*1000):0);q.push(on?Math.round((this.rmx[y]-r.P)/r.Hpx*1000):0)}return{l,r:q}}
+  setBase(){const h=this.hist.filter(r=>r&&r.ok);if(h.length<5){this.base=null;return false}const md=k=>median(h.map(r=>r[k]));
+    this.base={H:md('Hpx'),hip:md('hipOff'),sh:md('shOff'),com:md('comOff'),top:md('yTop'),feet:h.filter(r=>r.feet).length>h.length/2};this.home=null;this.headX=null;this.armB=[0,0];this.fh=new Smooth();this.fs=new Smooth();this.conf=0;this.camo=md('torso01')<.07;this.dirScore=clamp(md('toe')/.04,-1,1);this.baseOl=this.outline();this.m.ok=false;this.rehome(15);return true}
+  rehome(n){/* the middle is wherever the player stands when the countdown ends */const h=this.hist.slice(-(n||20)).filter(r=>r&&r.ok);if(this.mode!=='front'||!this.base||h.length<4)return;const md=k=>{const v=h.map(r=>r[k]).filter(v=>v===v&&v!=null);return v.length>=3?median(v):null};
+    this.home={P:md('P'),S:md('S'),wa:md('wa'),th:md('th')};this.fh.set(0);this.fs.set(0);this.m.hip=this.m.sh=0;this.held=0;this.hs=0;this.hi=this.lo=this.bias=0}
+  drift(dt,steer){/* People wander a step sideways without noticing. The centre follows slowly, and quickly once one side has been
+       held longer than any slalom turn lasts, so a wander can never leave the skier stuck against one edge. */
+    const h=this.home,B=this.base,m=this.m;if(!h||!B||!m.ok)return;const sg=Math.abs(steer)>.4?Math.sign(steer):0;if(sg&&sg===this.hs)this.held+=dt;else if(sg){this.hs=sg;this.held=0}else this.held=Math.max(0,this.held-dt*2);
+    const tau=this.held>2.8?1.6:Math.abs(steer)<.6?20:60,k=1-Math.exp(-dt/tau);h.S+=m.sh*B.H*k;for(const q of['wa','th','P'])if(h[q]!=null)h[q]+=m.hip*B.H*(q==='th'?.74:1)*k}
+  centre(dt){const m=this.m;if(!m.ok)return 0;const h=m.hip,d=dt*.012;this.hi=Math.max(h,(this.hi||0)-d);this.lo=Math.min(h,(this.lo||0)+d);const to=this.hi-this.lo>.06?clamp((this.hi+this.lo)/2,-.06,.06):0;this.bias=(this.bias||0)+(to-(this.bias||0))*(1-Math.exp(-dt/3));return this.bias}
+  get dir(){return(this.dirScore>=0?1:-1)*this.flip}
+  normalize(r){const m=this.m,b=this.base;m.present=!!r.ok;if(!r.ok||!b||(this.mode==='front'&&!this.home)){m.ok=false;return}
+    const a=m.ok?.45:1,front=this.mode==='front',flex=front?1-(r.yTop-b.top)/b.H:r.Hpx/b.H;m.up=front&&(flex>1.055||!!r.arm);
+    if(this.mode==='front'){const now=performance.now(),dt=clamp((now-(this.tn||now-33))/1000,.008,.1),q=this.home;this.tn=now;
+      const sh=this.fs.push((r.S-q.S)/b.H,dt,1.5);let w=0,v=0;for(const[k,c,g]of[['wa',r.cw,1],['th',r.ct*(1-r.cw),.74]]){if(!(r[k]===r[k])||c<.05)continue;if(q[k]==null)q[k]=r[k]-this.fh.x*b.H*g;v+=(r[k]-q[k])/b.H/g*c;w+=c}
+      const seen=Math.max(r.cw,r.ct);this.conf+=(seen-this.conf)*(1-Math.exp(-dt/.35));
+      /* Hidden hips are never guessed from the head: leaning the head is the habit this is meant to correct. The last reading fades out instead. */
+      let hip=w>.05?clamp(v/w,sh-.13,sh+.13):this.fh.x*Math.exp(-dt/.5);const fh=this.fh.push(hip,dt,1.2);
+      /* two separate readings that agree are trustworthy even when the top blends in */
+      if(r.cw>.4&&r.ct>.4&&q.wa!=null&&q.th!=null){const dis=Math.abs((r.wa-q.wa)/b.H-(r.th-q.th)/b.H/.74);this.dis=(this.dis==null?.03:this.dis)+(dis-(this.dis==null?.03:this.dis))*(1-Math.exp(-dt/.5))}else this.dis=(this.dis||0)+dt*.05;
+      m.wa=q.wa!=null?(r.wa-q.wa)/b.H:0;m.th=q.th!=null?(r.th-q.th)/b.H/.74:0;
+      if(r.cw>.6&&r.ct>.5&&q.th!=null)q.th+=(r.th-fh*.74*b.H-q.th)*.02;
+      m.hip=fh;m.sh=sh;m.conf=this.conf;m.good=this.conf>.5&&(!this.camo||this.dis<.032);this.pAbs=q.P!=null?q.P+fh*b.H:r.P}
+    else{if(flex<.92)this.dirScore=clamp(this.dirScore+clamp(r.torso/.05,-1,1)*.03,-3,3);const d=this.dir;
+      m.c=lerp(m.c,d*(r.comOff-b.com),a);m.phi=lerp(m.phi,Math.atan2(d*r.torso,.3)*57.3,a)}
+    m.flex=lerp(m.flex,flex,m.ok?.35:1);m.cut=r.cutTop||r.cutBot;m.ok=true}
+  adapt(){/* let the backdrop follow slow light changes, away from the player */
+    const W=this.W,H=this.H,bg=this.bg,px=this.px,tmp=this.tmp,bb=this.bbox,g=this.gain,k=.04;
+    for(let y=0;y<H;y+=1){const bh=bb?bb.y1-bb.y0:0,inY=bb&&y>bb.y0-Math.max(16,.34*bh)&&y<bb.y1+16,sx=Math.max(16,.24*bh);for(let x=y&1;x<W;x+=2){if(inY&&x>bb.x0-sx&&x<bb.x1+sx)continue;const i=y*W+x;if(tmp[i])continue;const j=i*4,b=i*3;bg[b]+=(px[j]/g-bg[b])*k;bg[b+1]+=(px[j+1]/g-bg[b+1])*k;bg[b+2]+=(px[j+2]/g-bg[b+2])*k}}}
+  drawPreview(canvas){
+    const W=this.W,H=this.H;if(!H)return;if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
+    const c=canvas.getContext('2d');c.drawImage(this.cv,0,0);
+    if(this.bg&&!this.scanning){
+      if(!this.ov||this.ov.width!==W||this.ov.height!==H){this.ov=document.createElement('canvas');this.ov.width=W;this.ov.height=H;this.ovc=this.ov.getContext('2d');this.ovi=this.ovc.createImageData(W,H)}
+      const d=this.ovi.data,fg=this.fg;for(let i=0,j=0,n=W*H;i<n;i++,j+=4){d[j]=255;d[j+1]=197;d[j+2]=51;d[j+3]=fg[i]?105:0}
+      this.ovc.putImageData(this.ovi,0,0);c.drawImage(this.ov,0,0);
+      const r=this.raw;if(r&&r.ok){const yS=r.yTop+.13*r.Hpx,yP=r.yTop+.47*r.Hpx,yF=r.yTop+.94*r.Hpx;
+        c.lineWidth=3;c.lineCap='round';c.strokeStyle='#0b1b2e';c.beginPath();if(r.feet){c.moveTo(r.F,yF);c.lineTo(r.P,yP)}else c.moveTo(r.P,yP);c.lineTo(r.S,yS);c.stroke();
+        c.lineWidth=1.5;c.strokeStyle='#f5f9fc';c.stroke();
+        for(const[x,y,col]of[...(r.feet?[[r.F,yF,'#f5f9fc']]:[]),[r.P,yP,'#ffc533'],[r.S,yS,'#e23a2e']]){c.beginPath();c.arc(x,y,4.5,0,7);c.fillStyle=col;c.fill();c.lineWidth=1.5;c.strokeStyle='#0b1b2e';c.stroke()}
+        c.setLineDash([4,4]);c.strokeStyle='rgba(245,249,252,.8)';c.lineWidth=1;c.beginPath();const hx=this.home?this.home.P:r.F;c.moveTo(hx,H);c.lineTo(hx,0);c.stroke();c.setLineDash([])}}
+    else if(this.scanning){c.fillStyle='rgba(30,99,214,.25)';c.fillRect(0,0,W,H)}}
+}
+
+/* calibration: clear the view, scan the backdrop, wait for a still standing outline */
+class Calib{
+  constructor(trs,onPhase){this.trs=trs;this.onPhase=onPhase;this.phase='idle';this.t=0;this.hist=[];this.sec=0}
+  set(p){this.phase=p;this.onPhase(p)}
+  start(secs){this.t=secs;this.sec=Math.ceil(secs);this.set('clear')}
+  tick(dt){const P=this.trs[0];
+    if(this.phase==='clear'){this.t-=dt;const s=Math.ceil(this.t);if(s!==this.sec){this.sec=s;if(s>0){beep(660,.08);this.onPhase('clear')}}
+      if(this.t<=0){for(const t of this.trs)t.scanBegin();this.t=1.3;this.set('scan')}}
+    else if(this.phase==='scan'){this.t-=dt;if(this.t<=0){for(const t of this.trs)t.scanEnd();beep(990,.2);this.hist=[];this.set('stand')}}
+    else if(this.phase==='stand'){const r=P.raw,now=performance.now();
+      if(r&&r.ok&&!r.cutTop&&!r.cutBot&&r.hfrac>.3)this.hist.push({t:now,H:r.Hpx,x:r.com});else this.hist=[];
+      while(this.hist.length&&now-this.hist[0].t>1500)this.hist.shift();
+      if(this.hist.length>=6&&now-this.hist[0].t>1150){let a=1e9,b=-1e9,c=1e9,d=-1e9;for(const h of this.hist){a=Math.min(a,h.H);b=Math.max(b,h.H);c=Math.min(c,h.x);d=Math.max(d,h.x)}
+        if((b-a)/b<.045&&(d-c)/b<.04){let ok=false;this.trs.forEach((t,i)=>{const o=t.setBase();if(i===0)ok=o});if(ok){beep(1320,.25);this.set('live')}}}}}
+}
+
+/* ================= cameras ================= */
+const cams={front:null,side:null};
+function closeCam(which){const c=cams[which];if(!c)return;try{c.stream.getTracks().forEach(t=>t.stop())}catch(e){}cams[which]=null}
+async function openCam(which,deviceId,facing){
+  closeCam(which);
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw Object.assign(new Error('no camera api'),{name:'NotFoundError'});
+  const v={width:{ideal:640},height:{ideal:480},frameRate:{ideal:30}};if(deviceId)v.deviceId={exact:deviceId};else if(facing)v.facingMode=facing;
+  const stream=await navigator.mediaDevices.getUserMedia({video:v,audio:false});
+  const video=document.createElement('video');video.playsInline=true;video.muted=true;video.srcObject=stream;try{await video.play()}catch(e){}
+  let id='';try{id=stream.getVideoTracks()[0].getSettings().deviceId||''}catch(e){}
+  cams[which]={stream,video,tracker:new SilTracker(which),id:deviceId||id||''};return cams[which]}
+async function listDevices(){let d=[];try{d=(await navigator.mediaDevices.enumerateDevices()).filter(x=>x.kind==='videoinput')}catch(e){}
+  const fill=(sel,none)=>{sel.textContent='';if(none){const o=document.createElement('option');o.value='none';o.textContent=SOLO?'None':'None (or a linked phone)';sel.appendChild(o)}
+    d.forEach((x,i)=>{const o=document.createElement('option');o.value=x.deviceId;o.textContent=x.label||('Camera '+(i+1));sel.appendChild(o)})};
+  fill($('selFront'),false);fill($('selSide'),true);
+  if(cams.front)$('selFront').value=cams.front.id;if($('selFront').selectedIndex<0)$('selFront').selectedIndex=0;$('selSide').value=cams.side?cams.side.id:'none';if($('selSide').selectedIndex<0)$('selSide').value='none'}
+
+/* linked device (phone as side camera) */
+let room=null;
+(async()=>{try{room=await(window.claude&&window.claude.use?window.claude.use('room'):null)}catch(e){room=null}if(room){try{room.onPeers(()=>{},()=>{room=null})}catch(e){}}})();
+function phoneSide(){if(!room)return null;let best=null;try{for(const p of room.peers()){if(p.sameTab)continue;const sc=p.presence&&p.presence.sc;if(!sc||typeof sc!=='object')continue;if(Date.now()-p.updatedAt>1500)continue;if(!best||p.isMe)best=sc}}catch(e){}return best}
+const num=(v,a,b)=>typeof v==='number'&&isFinite(v)?clamp(v,a,b):0;
+function sideNow(){const s=cams.side&&cams.side.tracker;if(s&&s.m.ok)return{c:s.m.c,phi:s.m.phi,flex:s.m.flex,src:'cam'};
+  const p=phoneSide();if(p&&p.ph==='live'&&p.ok===true)return{c:num(p.c,-.3,.3),phi:num(p.phi,-90,90),flex:num(p.fx,.3,1.5),src:'phone'};return null}
+function sideStatus(){if(cams.side){const t=cams.side.tracker;return t.m.ok?'live':t.bg?'waiting':'scanning'}const p=phoneSide();if(p)return p.ph==='live'&&p.ok===true?'phone live':'phone '+String(p.ph||'').slice(0,12);return'none'}
+
+/* ================= course and physics ================= */
+const LEVELS={
+  green:{help:.25,name:'Green',v:8.5,dz:27,amp:[1.8,2.8],door:6.4,k:1.5,gates:20,seed:11},
+  blue:{help:.4,name:'Blue',v:11,dz:24,amp:[2.4,3.4],door:5.2,k:1.9,gates:28,seed:23},
+  black:{help:.3,name:'Black',v:13,dz:24,amp:[2.6,3.6],door:4.6,k:2.2,gates:36,seed:37}};
+const HW=11; /* half width of the groomed run, m */
+const G={L:LEVELS.blue,gates:[],trees:[],finish:0,x:0,psi:0,z:0,v:0,t:0,pen:0,next:0,cleared:0,s:0,particles:[],pops:[]};
+const cam={x:0,z:-6,h:2.6};
+function buildCourse(L){const r=rng(L.seed),g=[];let side=r()<.5?-1:1;for(let i=0;i<L.gates;i++){g.push({z:48+i*L.dz,x:side*lerp(L.amp[0],L.amp[1],r())+(r()-.5),red:i%2===0,hit:null});side=-side}return g}
+function buildTrees(len){const r=rng(5),t=[];for(let z=-10;z<len+260;z+=6.5){for(const s of[-1,1]){if(r()<.2)continue;t.push({z:z+r()*5,x:s*(HW+2.5+r()*r()*26),h:3+r()*3.5})}}return t}
+function resetRun(attract){const L=LEVELS[settings.level]||LEVELS.blue;G.L=L;G.gates=buildCourse(L);G.finish=G.gates[G.gates.length-1].z+30;G.trees=buildTrees(G.finish);
+  G.x=0;G.psi=0;G.z=0;G.v=attract?L.v:0;G.t=0;G.pen=0;G.next=0;G.cleared=0;G.s=0;G.particles=[];G.pops=[];cam.x=0;
+  F.turns=[];F.raw=[];F.fxS=0;F.fxN=0;F.unscored=0;F.long=0;F.cur=null;F.roll=null;F.lastCueT=-9;F.lastCue='';F.live={q:null}}
+function step(dt,help){const L=G.L,e=help?G.s+(guideSteer()-G.s)*help:G.s;G.psi+=(L.k*e-1.2*G.psi)*dt;G.psi=clamp(G.psi,-.95,.95);G.x+=G.v*Math.sin(G.psi)*dt;G.z+=G.v*Math.cos(G.psi)*dt;
+  if(Math.abs(G.x)>HW-1){G.x=clamp(G.x,-(HW-1),HW-1);G.psi*=.6}}
+/* the smooth line through the gates, and which way to steer now to be on it a second and a half from here */
+function lineX(z){const g=G.gates;let a={x:0,z:0},b=null;for(const q of g){if(q.z>=z){b=q;break}a=q}if(!b)b={x:0,z:a.z+60};const u=clamp((z-a.z)/(b.z-a.z),0,1);return a.x+(b.x-a.x)*(.5-.5*Math.cos(Math.PI*u))}
+function guideSteer(){const d=G.L.v*1.5;return clamp((Math.atan2(lineX(G.z+d)-G.x,d)*1.7-G.psi)*2.4,-1,1)}
+function autoSteer(){const g=G.gates[G.next];if(!g)return clamp(-G.psi*2,-1,1);const d=Math.max(g.z-G.z,5);return clamp((Math.atan2(g.x-G.x,d)*1.7-G.psi)*2.4,-1,1)}
+function gatesTick(scored){const g=G.gates[G.next];if(!g||G.z<g.z)return;const ok=Math.abs(G.x-g.x)<=G.L.door/2;g.hit=ok;G.next++;
+  if(!scored)return;Tel.gate(g,ok);if(ok){G.cleared++;beep(1175,.09,'triangle')}else{G.pen+=1.5;beep(170,.28,'sawtooth',.1);pop('+1.5 s','#e23a2e')}}
+function pop(txt,col){G.pops.push({txt,col,life:1.1})}
+
+/* ================= form analysis =================
+   hip: sideways pelvis shift from the feet, as a share of body height (+ = to the player's right).
+   sh:  the same for head and shoulders. q = sh / hip: 0 means shoulders stay over the feet, 1.6 means the whole body tips like a plank. */
+const F={raw:[],fxS:0,fxN:0,long:0,unscored:0,turns:[],cur:null,roll:null,lastCueT:-9,lastCue:'',live:{q:null}};
+const CUES={
+  bank:{t:'Level your shoulders',s:'Level your shoulders. Move your hips, not your head.'},
+  edge:{t:'Hips further across',s:'Push your hips further across.'},
+  tall:{t:'Soften knees and ankles',s:'Soften your knees and ankles.'},
+  low:{t:'Stand a little taller',s:'Stand a little taller.'},
+  back:{t:'Hips forward over your feet',s:'Bring your hips forward over your feet.'},
+  fwd:{t:'Ease back to mid-foot',s:'Ease back to the middle of your feet.'},
+  good:{t:'Clean turn',s:''}};
+const scAng=q=>Math.round(clamp(100-(q-.35)/1.25*100,0,100));
+const scEdge=p=>Math.round(clamp(p/.07,0,1)*100);
+const scFlex=f=>Math.round(f>.93?clamp(100-(f-.93)/.07*100,0,100):f<.8?clamp(100-(.8-f)/.12*100,0,100):100);
+const scBal=c=>Math.round(c<-.008?clamp(100-(-.008-c)/.04*100,0,100):c>.055?clamp(100-(c-.055)/.05*100,0,100):100);
+function formFrame(m,side,dt){
+  const h=m.hip,dir=h>.015?1:h<-.015?-1:0,a=Math.abs(h);
+  F.fxS+=m.flex;F.fxN++;
+  F.live.q=a>.025?clamp(m.sh/h,-1,2.5):null;
+  let c=F.cur;
+  if(c&&dir&&dir!==c.dir){endTurn(c);c=F.cur=null}
+  if(!c){if(!dir)return;c=F.cur={dir,t0:G.t,t:0,peak:0,good:0,ol:null,qS:0,qN:0,fS:0,n:0,bS:0,bN:0}}
+  c.t+=dt;if(a>c.peak){c.peak=a;const ft=frontT();if(ft)c.ol=ft.outline()}if(a>.025&&Math.sign(h)===c.dir){c.qS+=clamp(m.sh/h,-1,2.5);c.qN++}
+  c.fS+=m.flex;c.n++;if(m.good)c.good++;if(side){c.bS+=side.c;c.bN++}}
+function endTurn(c){
+  if(c.t<.3||c.peak<.022||c.n<4)return;
+  F.raw.push({dir:c.dir,t0:+c.t0.toFixed(1),peak:e4(c.peak),good:+(c.good/c.n).toFixed(2),ol:c.ol});
+  if(c.t>4.5){F.long++;$('hTurn').textContent='Not scored: held too long';return}
+  /* a turn counts only if the hips were properly seen for most of it */
+  if(c.good<c.n*.7){F.unscored++;$('hTurn').textContent='Not scored: hips hidden';return}
+  const q=c.qN>=3?c.qS/c.qN:null,f=c.fS/c.n,cb=c.bN>=4?c.bS/c.bN:null;
+  const A=q==null?null:scAng(q),E=scEdge(c.peak),S=scFlex(f),B=cb==null?null:scBal(cb);
+  let w=0,sum=0;for(const[v,k]of[[A,.4],[E,.25],[S,.2],[B,.15]])if(v!=null){w+=k;sum+=v*k}
+  const score=Math.round(sum/w);F.turns.push({dir:c.dir,A,E,S,B,score,q,peak:c.peak,flex:f,bal:cb,t0:c.t0,t1:G.t,ol:c.ol});
+  F.roll=F.roll==null?score:lerp(F.roll,score,.35);
+  pop(String(score),score>=80?'#1fae68':score>=60?'#ffc533':'#ff9a1f');$('hTurn').textContent='Last turn '+score;
+  const cand=[];if(A!=null)cand.push([A,'bank']);cand.push([E,'edge']);cand.push([S,f>.93?'tall':'low']);if(B!=null)cand.push([B,cb<0?'back':'fwd']);
+  cand.sort((p,q2)=>p[0]-q2[0]);const now=performance.now()/1000;
+  if(cand[0][0]<62){if(now-F.lastCueT>3.2){showCue(cand[0][1]);F.lastCueT=now}}
+  else if(score>=84&&now-F.lastCueT>2)showCue('good')}
+let cueTimer=0;
+function showCue(key){const c=CUES[key],el=$('cue');el.textContent=c.t;el.className='on'+(key==='good'?' good':'');clearTimeout(cueTimer);cueTimer=setTimeout(()=>{el.className=key==='good'?'good':''},key==='good'?1100:2600);
+  if(key!=='good'){say(c.s);F.lastCue=key}}
+
+/* ================= run data =================
+   runs/<id>   one summary per run: left and right totals, every turn, every gate, tracking quality.
+   traces/<id> about 10 samples a second plus the outline at the peak of each turn.
+   checks/<id> results of the left/right check.
+   Everything goes through a queue in this browser first, so nothing is lost while offline. */
+/* On its own website there is no shared storage: run summaries stay in the player's browser. */
+const SOLO=!window.claude&&!/claude/.test(location.hostname);
+const Store={db:null,busy:false,
+  q(){return store.get('dryland.queue',[])},
+  save(col,id,doc){if(SOLO&&col==='traces')return;const q=this.q();q.push({p:col+'/'+id,d:JSON.parse(JSON.stringify(doc))});store.set('dryland.queue',q.slice(SOLO?-80:-16));this.flush()},
+  async flush(){if(this.busy||!this.db)return;this.busy=true;try{for(;;){const q=this.q();if(!q.length)break;await this.db.doc(q[0].p).set(q[0].d);store.set('dryland.queue',this.q().filter(x=>x.p!==q[0].p))}}catch(e){this.err=String(e&&e.code||e)}this.busy=false},
+  async recent(col,n){await Promise.race([this.ready,new Promise(r=>setTimeout(r,8000))]);const local=this.q().filter(x=>x.p.startsWith(col+'/')).map(x=>x.d);if(!this.db)return local;const s=await this.db.collection(col).orderBy('at','desc').limit(n).get();const all=s.docs.map(d=>d.data());for(const l of local)if(!all.some(a=>a.id===l.id))all.push(l);return all}};
+Store.ready=(async()=>{try{Store.db=await(window.claude&&window.claude.use?window.claude.use('db'):null)}catch(e){Store.db=null}Store.flush()})();
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const e4=v=>Math.round(v*1e4),e3=v=>Math.round(v*1e3);
+const camInfo=t=>({w:t.W,h:t.H,thr:+t.thr.toFixed(1),gain:+t.gain.toFixed(3),base:t.base?{H:t.base.H,hip:e4(t.base.hip),sh:e4(t.base.sh)}:null,baseOutline:t.baseOl||null});
+const ft0=()=>frontT();
+const Tel={on:false,pre:[],
+  begin(){this.on=true;this.nT=0;this.time=0;this.frames=0;this.lost=0;this.cut=0;this.noFeet=0;this.cf=0;this.pH=null;this.dH=[];this.g={x:[],off:[],ok:[],dir:[]};this.lastT=-1;
+    this.c={wa:[],th:[],dis:[],bias:[],guide:[],conf:[],t:[],hip:[],sh:[],flex:[],F:[],P:[],S:[],H:[],top:[],cut:[],steer:[],want:[],x:[],gx:[]};
+    this.zero=this.pre.length?median(this.pre.slice(-20)):null},
+  gate(g,ok){if(!this.on)return;const i=G.next-1,prev=i>0?G.gates[i-1].x:0;this.g.x.push(+g.x.toFixed(2));this.g.off.push(+(G.x-g.x).toFixed(2));this.g.ok.push(ok?1:0);this.g.dir.push(g.x>=prev?1:-1)},
+  tick(dt,m){if(!this.on)return;this.time+=dt;const c=cams.front;if(!c||!c.fresh)return;const t=c.tracker,r=t.raw;this.frames++;if(!m||!m.ok){this.lost++;return}
+    if(r.cutTop)this.cut++;if(!r.feet)this.noFeet++;if(this.pH!=null)this.dH.push(Math.abs(m.hip-this.pH));this.pH=m.hip;
+    if(App.paused||G.t-this.lastT<.09)return;this.lastT=G.t;const k=this.c,W=t.W,g=G.gates[G.next];
+    k.t.push(+G.t.toFixed(2));k.conf.push(Math.round((m.conf||0)*100));k.wa.push(e4(m.wa||0));k.th.push(e4(m.th||0));k.dis.push(e4(t.dis||0));k.bias.push(e4(t.bias||0));k.guide.push(+guideSteer().toFixed(2));this.cf=(this.cf||0)+(m.conf<.4?1:0);k.hip.push(e4(m.hip));k.sh.push(e4(m.sh));k.flex.push(e3(m.flex));k.F.push(e4(r.F/W));k.P.push(e4(r.P/W));k.S.push(e4(r.S/W));k.H.push(r.Hpx);k.top.push(r.yTop);k.cut.push((r.cutTop?1:0)+(r.cutBot?2:0));
+    k.steer.push(+G.s.toFixed(2));k.want.push(+autoSteer().toFixed(2));k.x.push(+G.x.toFixed(2));k.gx.push(g?+g.x.toFixed(2):null)},
+  quality(){const n=Math.max(1,this.frames),fps=this.frames/Math.max(.1,this.time),lost=this.lost/n,cut=this.cut/n,jit=this.dH.length?mean(this.dH):0,why=[];let lv=0;
+    const chk=(v,a,b,t)=>{const l=v>b?2:v>a?1:0;if(l)why.push(t);lv=Math.max(lv,l)};
+    chk(lost,.02,.1,'lost sight of you');chk(cut,.03,.15,'head cut off');chk(jit,.012,.03,'outline flickers');chk(this.cf/Math.max(1,this.c.t.length),.1,.35,'hips hard to see');if(ft0()&&ft0().camo){why.push('top blends into the wall');lv=Math.max(lv,1)}chk(1/fps,1/14,1/8,'slow camera');
+    return{level:['good','fair','poor'][lv],why,fps:+fps.toFixed(1),lost:+lost.toFixed(3),cut:+cut.toFixed(3),jitter:+jit.toFixed(4),noFeet:+(this.noFeet/n).toFixed(3)}},
+  sides(){const T=F.turns,f=d=>{const v=T.filter(t=>t.dir===d),gi=this.g.dir.map((x,i)=>x===d?i:-1).filter(i=>i>=0);return{turns:v.length,peak:v.length?+mean(v.map(t=>t.peak)).toFixed(4):null,score:v.length?Math.round(mean(v.map(t=>t.score))):null,gates:gi.length,missed:gi.filter(i=>!this.g.ok[i]).length}};return{left:f(-1),right:f(1)}},
+  finish(sum){if(!this.on)return null;this.on=false;const ft=frontT(),q=this.quality(),lr=this.sides(),id=newId();
+    if(settings.tel&&ft){const at=Date.now();
+      Store.save('runs',id,Object.assign({v:6,flexAvg:F.fxN?+(F.fxS/F.fxN).toFixed(3):null,help:G.L.help,long:F.long,unscored:F.unscored,id,at,who:settings.who,level:settings.level,sens:settings.sens,side:sideStatus(),zero:this.zero==null?null:e4(this.zero),q,left:lr.left,right:lr.right,cam:camInfo(ft),gates:this.g,
+        turns:F.turns.map(t=>({dir:t.dir,t0:+t.t0.toFixed(2),t1:+t.t1.toFixed(2),peak:e4(t.peak),q:t.q==null?null:+t.q.toFixed(2),flex:e3(t.flex),bal:t.bal==null?null:e4(t.bal),score:t.score}))},sum));
+      Store.save('traces',id,{v:3,id,at,who:settings.who,units:'hip, sh: 1/10000 of height, + is skier right. F, P, S: feet, pelvis, shoulders x, 1/10000 of picture width, mirrored. flex 1/1000. H, top: px.',c:this.c,outlines:F.raw.map(t=>({dir:t.dir,t0:t.t0,peak:t.peak,good:t.good,l:t.ol?t.ol.l:[],r:t.ol?t.ol.r:[]}))})}
+    return{q,lr}}};
+const pct=v=>v==null?'--':(v*100).toFixed(1)+'%';
+
+/* skiers: each one gets their own standing-height scan */
+function setWho(name){name=String(name||'').trim().slice(0,20);if(!name){syncWho();return}const i=settings.players.indexOf(settings.who);if(settings.players.includes(name)||i<0){if(!settings.players.includes(name))settings.players.push(name)}else settings.players[i]=name;settings.who=name;saveSettings();syncWho()}
+function syncWho(){$('optWho').value=settings.who;$('setWho').value=settings.who}
+function swapSkier(){if(settings.players.length<2){let n=2;while(settings.players.includes('Player '+n))n++;settings.players.push('Player '+n)}
+  const i=settings.players.indexOf(settings.who);settings.who=settings.players[(i+1)%settings.players.length];saveSettings();syncWho();if(App.input==='cam'&&cams.front)beginCalib(7);else enterReady(false)}
+
+/* ================= left/right check =================
+   The same moves facing the camera and then facing away. Turning around swaps which side of the picture
+   each hip moves toward, so a weak side that stays with the body is the skier, and a weak side that
+   stays with the picture is the camera, light or room. */
+const Check={i:-1,
+  steps(){const L={k:'L',t:3.2,b:'Hips left',s:'Hips left, and hold.'},R={k:'R',t:3.2,b:'Hips right',s:'Hips right, and hold.'},C={k:'C',t:2.6,b:'Back to the middle',s:'Middle.'};
+    const set=ph=>[L,C,R,C,L,C,R,C].map(x=>Object.assign({ph},x));
+    return[{ph:0,k:'-',t:7,b:'Face the screen',u:'Feet hip-width, knees soft. On each call, push your hips as far as is comfortable, keep your feet planted, and hold.',s:'Face the screen, in your ski stance. Push your hips as far as is comfortable on each call, and hold.'},{ph:1,k:'C',t:3,b:'Stay in the middle',s:'Stay in the middle.'},...set(1),
+      {ph:0,k:'-',t:9,b:'Now turn around',u:'Same spot, facing away from the camera. Follow the voice. A low beep means your left, a high beep means your right.',s:'Now turn around on the same spot, and face away from the camera. Left and right are still your own left and right.'},{ph:2,k:'C',t:3.4,b:'Stay in the middle',s:'Stay in the middle.'},...set(2)]},
+  start(){if(!cams.front||!cams.front.tracker.base)return;audio();this.list=this.steps();this.i=-1;this.rec=[];show('check');G.s=0;this.next()},
+  next(){this.i++;const st=this.list[this.i];if(!st)return this.done();this.t=st.t;this.buf=[];this.ol=null;banner(st.b,st.u||(st.ph===2?'Facing away from the camera':'Facing the camera'));say(st.s,true);
+    if(st.k==='L')beep(330,.25,'sine',.16,true);else if(st.k==='R')beep(990,.25,'sine',.16,true)},
+  tick(dt){const st=this.list[this.i];if(!st)return;this.t-=dt;const c=cams.front,m=c&&c.tracker.m;if(this.t<1&&st.ph&&c&&c.fresh&&m.ok){this.buf.push(m.hip);this.ol=c.tracker.outline()}
+    if(this.t<=0){if(st.ph)this.rec.push({ph:st.ph,k:st.k,n:this.buf.length,hip:this.buf.length>=4?median(this.buf):null,ol:this.ol});this.next()}},
+  solve(){const g=(ph,k)=>this.rec.filter(r=>r.ph===ph&&r.k===k).map(r=>r.hip).filter(v=>v!=null),md=v=>v.length?median(v.slice()):null;
+    const c1=md(g(1,'C')),c2=md(g(2,'C')),reach=(ph,k,sg,c)=>g(ph,k).map(v=>sg*(v-c));
+    const L1=reach(1,'L',-1,c1),R1=reach(1,'R',1,c1),L2=reach(2,'L',1,c2),R2=reach(2,'R',-1,c2),all=[L1,R1,L2,R2];
+    const o={c1,c2,L1:mean(L1),R1:mean(R1),L2:mean(L2),R2:mean(R2)};
+    if(c1==null||c2==null||all.some(a=>a.length<2)){o.verdict='lost';return o}
+    if(all.some(a=>mean(a)<.012)){o.verdict='unclear';return o}
+    const sum=o.L1+o.R1+o.L2+o.R2,avg=sum/4;o.body=((o.R1+o.R2)-(o.L1+o.L2))/sum*2;o.camera=((o.R1+o.L2)-(o.L1+o.R2))/sum*2;o.zero=c1/avg;
+    o.spread=mean(all.map(a=>Math.abs(a[0]-a[1])/avg));
+    const c=[['body',Math.abs(o.body)],['camera',Math.abs(o.camera)]].sort((a,b)=>b[1]-a[1]);
+    o.verdict=o.spread>.45?'unclear':c[0][1]<.15?'even':c[0][0];o.second=c[1][1]>=.15&&o.verdict===c[0][0]?c[1][0]:null;return o},
+  done(){const o=this.solve(),ft=frontT();this.i=-1;banner('');const side=v=>v>0?'right':'left',other=v=>v>0?'left':'right',P=v=>Math.round(Math.abs(v)*100)+'%';let T,X,Y;
+    if(o.verdict==='lost'){T='Could not see you well enough';X='The camera lost your outline during some of the moves, so there is nothing to compare.';Y='Check that head and feet stay in the picture, rescan the backdrop, and try again.'}
+    else if(o.verdict==='unclear'){T='Too uneven to call';X='The repeats did not agree with each other, or a move was too small to read.';Y='Use bigger, slower hip moves with your feet planted, and hold each one until the next call.'}
+    else if(o.verdict==='even'){T='Both sides read evenly';X='Left and right came out within 15% of each other, facing both ways. The camera treats you the same on both sides, and your reach matches too.';Y='If one side still misses gates, look at timing: start moving your hips toward the next gate as soon as you pass the last one.'}
+    else if(o.verdict==='body'){const w=other(o.body);T='It follows your body: '+w+' side';X='Your '+w+' shift is about '+P(o.body)+' smaller, and it stayed on your '+w+' when you turned around. The camera is reading it correctly.';Y='Do ten slow holds to your '+w+' before a run, and match the distance you reach on the other side.'}
+    else if(o.verdict==='camera'){const w=other(o.camera);T='It is the camera or the room';X='The weak side stayed on the '+w+' of the picture when you turned around, by about '+P(o.camera)+'. That is not your body.';Y='Look for a shadow, a lamp or furniture close to the colour of your clothes on the '+w+' of the picture, point the camera straight at you, then rescan.'}
+    else{const w=side(o.zero);T='The centre is off';X='Your middle reads '+P(o.zero)+' of a full shift to the '+w+', so turning '+other(o.zero)+' takes extra effort. The standing scan caught you off centre.';Y='Rescan, and stand with your weight even on both feet while it measures you.'}
+    if(o.second)Y+=' There is a smaller effect from '+({body:'your body',camera:'the camera or room',zero:'an off-centre standing scan'})[o.second]+' as well.';
+    document.querySelector('#checkP .logwrap').hidden=false;$('btnCkAgain').hidden=false;$('ckEyebrow').textContent='Left/right check, '+settings.who;$('ckTitle').textContent=T;$('ckText').textContent=X;$('ckTip').textContent=Y;
+    const tb=$('ckRows');tb.textContent='';for(const[n,l,r]of[['Facing the camera',o.L1,o.R1],['Facing away',o.L2,o.R2]])addRow(tb,[n,pct(l),pct(r)]);
+    if(settings.tel&&ft){const id=newId(),r=v=>v==null||v!==v?null:+v.toFixed(4);Store.save('checks',id,{v:1,id,at:Date.now(),who:settings.who,verdict:o.verdict,second:o.second||null,title:T,body:r(o.body),camera:r(o.camera),zero:r(o.zero),spread:r(o.spread),c1:r(o.c1),c2:r(o.c2),L1:r(o.L1),R1:r(o.R1),L2:r(o.L2),R2:r(o.R2),cam:camInfo(ft),
+      reps:this.rec.map(x=>({ph:x.ph,k:x.k,n:x.n,hip:x.hip==null?null:e4(x.hip),l:x.ol?x.ol.l:[],r:x.ol?x.ol.r:[]}))})}
+    this.last=o;show('checked');say(T+'.',true)}};
+function addRow(tb,cells){const tr=document.createElement('tr');for(const c of cells){const td=document.createElement('td');if(c&&typeof c==='object'){td.textContent=c.t;if(c.c)td.className=c.c;if(c.span)td.colSpan=c.span;if(c.s){const m=document.createElement('small');m.textContent=c.s;td.appendChild(m)}}else td.textContent=c;tr.appendChild(td)}tb.appendChild(tr)}
+async function openLog(){show('log');const tb=$('logRows'),msg=$('logMsg');tb.textContent='';msg.textContent='Loading runs.';let runs=[],checks=[];
+  try{[runs,checks]=await Promise.all([Store.recent('runs',20),Store.recent('checks',10)])}catch(e){msg.textContent='The run log could not be loaded. Runs saved on this device will be sent later.';return}
+  const all=runs.map(r=>({r})).concat(checks.map(c=>({c}))).sort((a,b)=>(b.r||b.c).at-(a.r||a.c).at);
+  msg.textContent=all.length?'':'No runs saved yet. Finish a run with the camera on and "Save run data" ticked, and it shows up here.';
+  for(const x of all){const d=x.r||x.c,les=x.c&&x.c.kind==='lesson',when=new Date(d.at).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+    if(x.c){addRow(tb,[{t:String(d.who),s:when},{t:les?'Learned the basics':'Left/right check: '+String(d.title),c:'wide',span:5}]);continue}
+    const l=d.left&&d.left.peak,r=d.right&&d.right.peak,gap=l&&r?Math.abs(l-r)/Math.max(l,r)>.15:false;
+    addRow(tb,[{t:String(d.who),s:(LEVELS[d.level]?LEVELS[d.level].name:'')+', '+when},d.quit?'quit':d.form==null?'--':String(d.form),{t:pct(l),c:gap&&l<r?'weak':''},{t:pct(r),c:gap&&r<l?'weak':''},(d.left?d.left.missed:0)+' / '+(d.right?d.right.missed:0),{t:String(d.q&&d.q.level),s:d.q&&d.q.why&&d.q.why[0]||''}])}}
+
+/* ================= learn the basics =================
+   One movement at a time, standing still, with a live correction for whichever fault is biggest right now. */
+const Lesson={i:-1,ring:null,
+  list:[
+    {n:'Your ski stance',u:'Feet hip-width. Bend ankles, knees and hips together until you are about a hand-width shorter. Hands forward, as if holding a tray.',need:8,unit:'s',
+      tick(L,m,sd,dt){if(m.flex>.93)return['A little lower',0];if(m.flex<.79)return['A little taller',0];if(sd&&sd.phi>38)return['Chest up, bend the knees more',0];if(sd&&sd.c<-.035)return['Weight off your heels',0];if(Math.abs(m.sh)>.07)return['Come back to the middle',0];return['Hold it',dt]}},
+    {n:'Soft legs',u:'Slowly stretch almost tall, then sink back into your stance. This is how legs soak up bumps.',need:5,unit:'x',
+      tick(L,m){if(L.low==null)L.low=true;if(L.low&&m.flex<.88){L.low=false;return['Now stretch up slowly',.5]}if(!L.low&&m.flex>.94){L.low=true;return['Now sink down slowly',.5]}return[L.low?'Sink down slowly':'Stretch up slowly',0]}},
+    {n:'Move your hips',u:'Push your hips toward the ring and hold. Keep your head over your feet and your knees soft.',need:6,unit:'x',home:true,
+      tick(L,m,sd,dt){const d=Math.floor(L.got)%2?1:-1;L.ring=d*.75;const h=m.hip*d,sh=m.sh*d;if(!m.good)return['I can’t see your hips well',0];if(m.flex>.955)return['Soften your knees',0];if(h<.045){L.hold=0;return[sh>.05?'Hips, not your head':d<0?'Hips left':'Hips right',0]}if(sh>h*.85){L.hold=0;return['Shoulders back over your feet',0]}L.hold=(L.hold||0)+dt;if(L.hold>1.6){L.hold=0;return['Good. Other side',1]}return['Hold it there',0]}},
+    {n:'Link your turns',u:'Follow the ring from side to side with your hips. Smooth and slow, knees soft, shoulders level.',need:30,unit:'s',home:true,
+      tick(L,m,sd,dt){L.ph=(L.ph||0)+dt;L.ring=.85*Math.sin(L.ph*1.05);const off=Math.abs(G.s-L.ring),lean=Math.abs(m.hip)>.03?m.sh/m.hip:0;if(m.flex>.955)return['Soften your knees',0];if(lean>1.05)return['Hips, not your head',0];if(off<.42)return['That’s it',dt];return['Follow the ring',0]}}],
+  start(){const ft=frontT();if(!ft||!ft.base)return;audio();App.goal='';this.i=-1;this.faults={};this.t0=performance.now();show('lesson');G.s=0;this.next()},
+  next(skip){this.i++;const st=this.list[this.i];this.ring=null;if(!st)return this.done();this.got=0;this.hold=0;this.low=null;this.ph=0;this.wait=st.home?3.2:2.6;this.msg='';this.msgT=0;this.said=0;if(skip)this.skipped=(this.skipped||0)+1;
+    banner((this.i+1)+'. '+st.n,st.u);$('lsn').hidden=false;$('lsnFill').style.width='0%';$('lsnTip').hidden=true;say(st.n+'. '+st.u,true)},
+  tick(dt){const st=this.list[this.i],ft=frontT(),m=ft&&ft.m;if(!st)return;const tip=$('lsnTip');if(!m||!m.ok){tip.hidden=false;tip.className='';tip.textContent='Step back into view';return}
+    if(this.wait>0){this.wait-=dt;if(st.home&&this.wait<=.2&&!this.homed){this.homed=true;ft.rehome(18)}return}this.homed=false;
+    const[t,add]=st.tick(this,m,sideNow(),dt),good=/^(Hold|Good|That)/.test(t);this.got+=add;if(!good)this.faults[t]=(this.faults[t]||0)+dt;
+    /* steady wording: a new correction must last a moment before it shows */
+    if(t!==this.cand){this.cand=t;this.candT=0}this.candT+=dt;if(t!==this.msg&&(this.candT>.35||add>=.5)){this.msg=t;tip.hidden=false;tip.className=good?'good':'';tip.textContent=t;const now=performance.now();if(now-this.said>(add>=.5?400:3500)&&now-this.t0>1000){this.said=now;say(t)}}
+    $('lsnFill').style.width=Math.min(100,this.got/st.need*100)+'%';if(add>=1||add===.5)beep(880,.1);if(this.got>=st.need){beep(1320,.25);this.next()}},
+  done(){$('lsn').hidden=$('lsnTip').hidden=true;banner('');this.i=-1;const f=Object.entries(this.faults).filter(e=>/lower|Soften|Hips, not|Shoulders|heels|Chest/.test(e[0])).sort((a,b)=>b[1]-a[1])[0];
+    const why={'A little lower':'You tend to stand too tall. Sink until your thighs just start to work.','Soften your knees':'Your legs straighten when you move your hips. Keep the bend all the way through.','Hips, not your head':'Your head leads the move. Fix your eyes on one spot ahead and slide only your hips.','Shoulders back over your feet':'Your shoulders follow your hips. Think of your jacket zip staying upright.','Weight off your heels':'You sit back. Press your shins forward, as if into the front of a ski boot.','Chest up, bend the knees more':'You fold at the waist. Lift your chest and let your knees do the bending.'};
+    $('ckEyebrow').textContent='Basics, '+settings.who;$('ckTitle').textContent='Basics done';$('ckText').textContent='You have practised the stance, soft legs, hip movement and linked turns. Green is the next step: slow, with wide gates.';$('ckTip').textContent=f&&f[1]>3?'Most common correction: '+f[0].toLowerCase()+'. '+why[f[0]]:'No single fault stood out. Repeat this before each session as a warm-up.';document.querySelector('#checkP .logwrap').hidden=true;$('btnCkAgain').hidden=true;$('lvGreen').checked=true;settings.level='green';saveSettings();
+    if(settings.tel){const id=newId(),o={};for(const k in this.faults)o[k.replace(/[^A-Za-z ,]/g,'')]=+this.faults[k].toFixed(1);Store.save('checks',id,{v:2,kind:'lesson',id,at:Date.now(),who:settings.who,title:'Basics done',secs:Math.round((performance.now()-this.t0)/1000),skipped:this.skipped||0,faults:o})}
+    this.skipped=0;show('checked');say('Basics done.',true)}};
+
+/* ================= app state ================= */
+const App={screen:'menu',input:'keys',paused:false,lostT:0,okT:0,raiseT:0,countT:0,countS:0,doneT:0};
+let calib=null,sideCal=null;
+const frontT=()=>cams.front?cams.front.tracker:null;
+function banner(main,sub,count){const a=$('banMain');a.textContent=main||'';a.className=count?'count':'';$('banSub').textContent=sub||''}
+function show(screen){App.screen=screen;const camOn=App.input==='cam'&&!!cams.front;
+  $('menu').hidden=screen!=='menu';$('results').hidden=screen!=='done';$('checkP').hidden=screen!=='checked';$('logP').hidden=screen!=='log';$('btnCheck').hidden=screen!=='ready';$('sideDev').hidden=screen!=='sidedev';
+  $('hud').hidden=!(screen==='ready'||screen==='count'||screen==='run'||screen==='lesson');$('hud').classList.toggle('lesson',screen==='lesson');if(screen!=='lesson'){$('lsn').hidden=$('lsnTip').hidden=true}$('btnSkip').hidden=screen!=='lesson';$('setup').classList.toggle('brief',screen==='lesson');$('btnBasics').hidden=screen!=='ready';
+  $('setup').hidden=!(camOn&&(screen==='calib'||screen==='ready'||screen==='check'||screen==='lesson'));
+  $('dock').hidden=!(camOn&&screen!=='menu'&&screen!=='sidedev'&&screen!=='log'&&screen!=='checked');$('dock').classList.toggle('big',screen==='calib');
+  $('meters').hidden=!camOn;$('btnGo').hidden=screen!=='ready';
+  if(screen==='menu'||screen==='run'||screen==='sidedev'||screen==='log')banner('')}
+function keepUnfinished(){if(Tel.on&&App.screen==='run'&&G.t>4){if(F.cur){endTurn(F.cur);F.cur=null}Tel.finish({time:+(G.t+G.pen).toFixed(1),pen:G.pen,form:null,quit:true})}Tel.on=false}
+addEventListener('pagehide',keepUnfinished);
+function toMenu(){keepUnfinished();App.goal='';Check.i=-1;try{speechSynthesis.cancel()}catch(e){}closeCam('front');closeCam('side');calib=null;sideCal=null;App.input='keys';App.paused=false;resetRun(true);show('menu');renderBests()}
+function camError(e){const n=$('camNote');n.hidden=false;const nm=e&&e.name;
+  n.textContent=nm==='NotFoundError'||nm==='OverconstrainedError'?'No camera was found on this device. You can still try it without one.':
+    SOLO?'The camera is blocked. Allow it for this site in your browser settings, then press Start camera again.':'The camera is not available here yet. If you were just asked for permission, allow it, wait for the page to reload, then press Start camera again. The Claude mobile app cannot share its camera with this page, so open it in a browser on a laptop or desktop.';
+  try{sessionStorage.setItem('dryland.askedCam','1')}catch(e2){}}
+async function startCamMode(){
+  audio();$('camNote').hidden=true;
+  try{await openCam('front',settings.frontId||null,'user')}
+  catch(e){if(settings.frontId){settings.frontId='';saveSettings();try{await openCam('front',null,'user')}catch(e2){return camError(e2)}}else return camError(e)}
+  App.input='cam';
+  if(settings.sideId&&settings.sideId!=='none'&&settings.sideId!==cams.front.id){try{await openCam('side',settings.sideId)}catch(e){settings.sideId='none';saveSettings()}}
+  await listDevices();beginCalib(6)}
+function beginCalib(secs){const trs=[cams.front.tracker];if(cams.side)trs.push(cams.side.tracker);$('pipS').hidden=!cams.side;App.paused=false;
+  resetRun(true);show('calib');calib=new Calib(trs,onCalibPhase);calib.start(secs)}
+function onCalibPhase(p){
+  if(p==='clear'){banner('Step out of view','Scanning your backdrop in '+Math.max(1,calib?calib.sec:6)+' s. Nobody in the picture, please.');if(calib&&calib.sec>=5)say('Step out of view.')}
+  else if(p==='scan')banner('Scanning','Stay out of the picture.');
+  else if(p==='stand'){banner(settings.players.length>1?settings.who+', step in':'Step in, stand tall',settings.players.length>1?'Stand tall, weight even on both feet, arms by your sides. Head to feet in view, and hold still.':'Arms by your sides, head to feet in view. Hold still for a moment.');say('Step in and stand tall.')}
+  else if(p==='live'){if(App.goal==='lesson'){resetRun(false);Lesson.start()}else enterReady(true)}}
+const READY_SUB='Head height or higher, out to the sides. Then sink into your ski stance. Shift your hips to keep the yellow dot inside the ring.';
+function enterReady(speak){resetRun(false);App.raiseT=0;show('ready');
+  if(App.input==='cam'){App.see=false;banner('Raise both hands to start',READY_SUB);if(speak)say('Ready. Raise both hands to start.')}
+  else banner('Press Space or tap to start','Arrow keys steer. On a touch screen, drag sideways.')}
+function startCount(){Tel.pre=[];App.countT=3;App.countS=4;App.raiseT=0;show('count');banner('3','',true)}
+function startKeys(){audio();App.input='keys';closeCam('front');closeCam('side');enterReady(false)}
+
+/* ================= per-frame game logic ================= */
+const keys={l:false,r:false};let ptr=null;
+function gameTick(dt){
+  const sc=App.screen,ft=frontT(),m=ft?ft.m:null,camIn=App.input==='cam';
+  let target=0;
+  if(sc==='menu'||sc==='calib'||sc==='log')target=autoSteer();
+  else if(camIn){if(m&&m.ok){const st=m.hip-(sc==='run'?ft.centre(dt):0),h=Math.abs(st)<.006?0:st-Math.sign(st)*.006;target=clamp(h/.075*settings.sens,-1,1)}}
+  else target=ptr!=null?clamp(ptr,-1,1):(keys.r?1:0)-(keys.l?1:0);
+  G.s=lerp(G.s,target,1-Math.exp(-dt*(camIn&&sc!=='menu'&&sc!=='calib'?14:7)));
+  for(const p of G.pops)p.life-=dt;G.pops=G.pops.filter(p=>p.life>0);
+  if(sc==='lesson'){Lesson.tick(dt);return}
+  if(sc==='check'){Check.tick(dt);return}
+  if(sc==='checked')return;
+  if(sc==='menu'||sc==='calib'||sc==='log'){G.v=G.L.v;step(dt);gatesTick(false);if(G.z>G.finish+12)resetRun(true);return}
+  const raised=camIn&&m&&m.ok&&m.up;
+  if(sc==='ready'){App.raiseT=raised?App.raiseT+dt:Math.max(0,App.raiseT-dt*1.2);if(camIn){const see=App.raiseT>.06;if(see!==App.see){App.see=see;banner(see?'Got it, hold':'Raise both hands to start',see?'':READY_SUB)}}if(App.raiseT>.32)startCount();return}
+  if(sc==='count'){if(camIn&&m&&m.ok&&cams.front.fresh)Tel.pre.push(m.hip);App.countT-=dt;const s=Math.ceil(App.countT);if(s!==App.countS){App.countS=s;if(s>0){banner(String(s),'',true);beep(660,.1)}}
+    if(App.countT<=0){beep(1320,.35);if(camIn){ft.rehome(18);m.hip=m.sh=0;Tel.begin()}show('run')}return}
+  if(sc==='run'){
+    if(camIn){const here=!!(m&&m.ok),hips=here&&m.conf>.3;if(!hips){App.lostT+=dt;App.okT=0;if(App.lostT>(here?1.2:.6)&&!App.paused){App.paused=true;if(here)banner('I can’t see your hips','Paused, so nothing gets scored on a guess. Face the camera with hips and thighs in view. A top or trousers that stand out from the wall fix this.');else banner('Step back into view','Paused. The game resumes when it can see you head to feet.')}}
+      else{App.lostT=0;if(App.paused){App.okT+=dt;if(App.okT>.3){App.paused=false;banner('')}}}}
+    if(camIn)Tel.tick(dt,m);
+    if(App.paused)return;
+    G.t+=dt;G.v=G.L.v*(camIn?.9+.2*clamp((F.roll==null?60:F.roll)/100,0,1):1);step(dt,camIn?G.L.help:0);gatesTick(true);
+    if(camIn&&m&&m.ok){if(ft.fresh2!==ft.lastT){ft.fresh2=ft.lastT;formFrame(m,sideNow(),dt)}ft.drift(dt,G.s)}
+    if(Math.abs(G.s)>.45&&G.particles.length<90)for(let i=0;i<2;i++)G.particles.push({x:(Math.random()-.5)*.5,y:0,vx:-Math.sign(G.s)*(1.5+Math.random()*3),vy:-(1+Math.random()*2.5),life:.5+Math.random()*.3});
+    if(G.z>=G.finish)finishRun();return}
+  if(sc==='done'){G.v=Math.max(0,G.v-dt*7);G.s=lerp(G.s,0,.1);step(dt);App.doneT+=dt;
+    if(App.doneT>2.5){App.raiseT=raised?App.raiseT+dt:Math.max(0,App.raiseT-dt*1.2);if(App.raiseT>.4){enterReady(false);startCount()}}else App.raiseT=0}}
+
+/* ================= results ================= */
+function finishRun(){
+  if(F.cur){endTurn(F.cur);F.cur=null}
+  const T=F.turns,L=G.L,total=G.t+G.pen,camIn=App.input==='cam';
+  const av=k=>{const v=T.map(t=>t[k]).filter(x=>x!=null);return v.length?Math.round(mean(v)):null};
+  const form=camIn&&T.length>=3?av('score'):null,A=av('A'),E=av('E'),fxA=F.fxN?F.fxS/F.fxN:null,S=av('S')!=null?av('S'):camIn&&fxA!=null?scFlex(fxA):null,B=av('B');
+  const Lt=T.filter(t=>t.dir<0),Rt=T.filter(t=>t.dir>0);let sym=null,weak='';
+  if(Lt.length>=2&&Rt.length>=2){const pl=mean(Lt.map(t=>t.peak)),pr=mean(Rt.map(t=>t.peak));sym=Math.round(100-Math.abs(pl-pr)/Math.max(pl,pr)*100);weak=pl<pr?'left':'right'}else if(T.length>=4&&(Lt.length<2||Rt.length<2)){sym=15;weak=Lt.length<2?'left':'right'}
+  const bests=store.get('dryland.best',{}),key=settings.level+(camIn?'':'.keys'),old=bests[key],clean=G.cleared===L.gates;
+  const pbTime=!old||total<old.time,pbForm=form!=null&&(!old||old.form==null||form>old.form);
+  bests[key]={time:pbTime?total:old.time,form:pbForm?form:(old?old.form:null)};store.set('dryland.best',bests);
+  $('resEyebrow').textContent=(camIn?settings.who+', ':'')+L.name+' course, '+L.gates+' gates';$('resTitle').textContent=clean?'Clean run':'Finish';
+  const top=$('resTop');top.textContent='';
+  const stat=(tag,v,s)=>{const d=document.createElement('div');d.className='stat';for(const[c,t]of[['tag',tag],['v',v],['s',s]]){const e=document.createElement('div');e.className=c;e.textContent=t;d.appendChild(e)}top.appendChild(d)};
+  stat('Time',fmtTime(total),G.pen?'incl. '+G.pen.toFixed(1)+' s penalties':pbTime?'personal best':'best '+fmtTime(old.time));
+  stat('Gates',G.cleared+'/'+L.gates,clean?'none missed':(L.gates-G.cleared)+' missed');
+  stat('Form',form==null?'--':String(form),form==null?(camIn?(F.unscored?'hips not seen well enough':'too few turns to score'):'camera mode only'):pbForm?'personal best':'best '+old.form);
+  const bars=$('resBars');bars.textContent='';
+  const bar=(label,v)=>{if(v==null)return;const d=document.createElement('div');d.className='bar';const l=document.createElement('span');l.textContent=label;const t=document.createElement('div');t.className='bt';const f=document.createElement('div');f.className='bf'+(v>=80?' hi':v<60?' lo':'');f.style.width=v+'%';t.appendChild(f);const n=document.createElement('span');n.className='bn';n.textContent=v;d.append(l,t,n);bars.appendChild(d)};
+  if(camIn){bar('Level shoulders',A);bar('Hip commitment',E);bar('Flexed stance',S);bar('Fore-aft balance',B);bar('Left/right match',sym);if(Lt.length&&Rt.length){bar('Left turns',Math.round(mean(Lt.map(t=>t.score))));bar('Right turns',Math.round(mean(Rt.map(t=>t.score))))}}
+  const tip=$('resTip');tip.textContent='';const tb=document.createElement('b'),tx=document.createElement('span');tip.append(tb,tx);
+  const flexAvg=T.length?mean(T.map(t=>t.flex)):1,balAvg=mean(T.map(t=>t.bal).filter(x=>x!=null));
+  const opts=[[A,'Level your shoulders','You tip your whole body into the turn, which on snow loads the inside ski. Drill: hands on hips, slide the hips sideways while your head stays over your feet.'],
+    [E,'Move the hips further','Your hips barely travel. More hip shift means a higher edge angle. Aim for about a hand-width each way.'],
+    [S,flexAvg>.93?'Flex ankles, knees, hips':'Come up a little',flexAvg>.93?'You ski tall with locked joints. Sink about a hand-width from full height and stay there through the turn.':'You squat deep, which loads the thighs and slows your moves. Rise until your thighs feel light.'],
+    [B,balAvg!=null&&balAvg<0?'Get off your heels':'Back to mid-foot',balAvg!=null&&balAvg<0?'Your weight sits toward your heels. Flex the ankles first and bring your hips over your arches.':'You lean far over your toes. Settle your weight over the arches of your feet.'],
+    [sym,'Even out both sides','Your '+weak+' turns use a smaller hip shift. Do ten extra turns starting on that side.']].filter(o=>o[0]!=null).sort((a,b)=>a[0]-b[0]);
+  if(!camIn){tb.textContent='Form scoring needs the camera';tx.textContent='Keys only steer. Start the camera from the menu to get coached on your stance.'}
+  else if(F.unscored>T.length){tb.textContent='Form not scored this time';tx.textContent=(ft0()&&ft0().camo?'Your top blends into the wall, so the camera cannot measure your hips properly.':'The camera could not see your hips for most of your turns.')+' Wear something that stands out from the wall, then scan again from the menu.'+(fxA>.93?' One thing I could measure: you averaged '+Math.round(fxA*100)+'% of your standing height, so your legs were nearly straight. Sink to about 85 to 90%.':'')}
+  else if(!opts.length||T.length<3){tb.textContent='Make bigger turns';tx.textContent='Too few clear turns to score. Shift your hips further to each side so the camera can read them.'}
+  else if(opts[0][0]>=82){tb.textContent='Solid run';tx.textContent='Every part of your form scored above 80. Try the next course up, or add a side camera to check fore-aft balance.'}
+  else{tb.textContent='Work on: '+opts[0][1];tx.textContent=opts[0][2]}
+  $('resHint').textContent=camIn?'Stand tall and raise both hands to run again.'+(B==null?' No side camera was seen, so fore-aft balance was not scored.':''):'Press Space to run again.';
+  const runs=store.get('dryland.runs',[]);runs.push({d:Date.now(),lv:settings.level,cam:camIn,time:+total.toFixed(1),form,gates:G.cleared});store.set('dryland.runs',runs.slice(-20));
+  const tel=camIn?Tel.finish({time:+total.toFixed(1),pen:G.pen,form,level_shoulders:A,hips:E,flex:S,balance:B,match:sym}):null;
+  $('resLR').textContent=tel?'Left turns: hip shift '+pct(tel.lr.left.peak)+' of height, '+tel.lr.left.missed+' missed. Right turns: '+pct(tel.lr.right.peak)+', '+tel.lr.right.missed+' missed. '+(F.unscored?F.unscored+' of '+(T.length+F.unscored)+' turns not scored because your hips were hidden. ':'')+'Tracking '+tel.q.level+(tel.q.why.length?' ('+tel.q.why.join(', ')+')':'')+'.':'';
+  $('btnSwap').hidden=$('btnResCheck').hidden=!camIn;
+  App.doneT=0;App.raiseT=0;beep(880,.15);setTimeout(()=>beep(1320,.3),160);show('done');banner('');if(form!=null)say('Finish. Form score '+form+'.')}
+function renderBests(){const b=store.get('dryland.best',{}),parts=[];for(const k of['green','blue','black']){const v=b[k];if(v)parts.push(LEVELS[k].name+' '+fmtTime(v.time)+(v.form!=null?', form '+v.form:''))}
+  $('bests').textContent=parts.length?'Your bests: '+parts.join('  ·  '):''}
+
+/* ================= HUD ================= */
+function setMeter(id,val,zone0,zone1,on){const el=$(id);el.classList.toggle('off',!on);const z=el.querySelector('.zone');z.style.bottom=(zone0*100)+'%';z.style.height=((zone1-zone0)*100)+'%';el.querySelector('.dot').style.bottom=(clamp(val,0,1)*100)+'%'}
+function hudTick(){
+  if($('hud').hidden)return;const L=G.L,camIn=App.input==='cam';
+  $('hGate').textContent=String(Math.min(G.next,L.gates)).padStart(2,'0')+'/'+L.gates;$('hTime').textContent=fmtTime(G.t+G.pen);
+  $('hForm').textContent=camIn&&F.roll!=null?String(Math.round(F.roll)):'--';
+  $('leandot').style.left=(50+G.s*50)+'%';{const les=App.screen==='lesson',t=App.screen==='run'?guideSteer():les?(Lesson.ring||0):0;G.gd=lerp(G.gd||0,t,.12);const gh=$('ghost');gh.style.left=(50+G.gd*50)+'%';gh.hidden=les&&Lesson.ring==null;gh.className=(App.screen==='run'||les)&&Math.abs(G.gd-G.s)<.28?'hit':''}
+  if(!camIn)return;const m=frontT()?frontT().m:null,ok=!!(m&&m.ok);
+  const q=ok&&m.good&&Math.abs(m.hip)>.025?clamp(m.sh/m.hip,-1,2.5):null;
+  setMeter('mAng',q==null?.8:1-(q+.4)/2.4,1-(.35+.4)/2.4,1,q!=null);
+  setMeter('mFlex',ok?(m.flex-.65)/.45:.5,(.8-.65)/.45,(.93-.65)/.45,ok);
+  const s=sideNow();$('mBal').hidden=!s;if(s)setMeter('mBal',(s.c+.07)/.16,(-.008+.07)/.16,(.055+.07)/.16,true)}
+function chipsTick(){
+  if($('setup').hidden)return;const ul=$('chips'),ft=frontT(),r=ft&&ft.raw,items=[];
+  if(!ft||!ft.bg)items.push(['Backdrop not scanned yet','']);
+  else{items.push(['Backdrop scanned','ok']);
+    if(!r||!r.ok)items.push(['Nobody in view','no']);
+    else{items.push(r.cutTop?['Head is cut off: step back','no']:r.cutBot?['Feet are cut off: step back','no']:['Head to feet in view','ok']);
+      if(r.hfrac<.35)items.push(['You look small: come closer','no']);if(ft.base&&ft.camo)items.push(['Your top blends into the wall: some turns may not be scored','no']);else if(!r.feet)items.push(['Feet hard to see: steering still works','']);if(ft.base)items.push(['Standing height saved','ok'])}}
+  const ss=sideStatus();if(ss!=='none')items.push(['Side camera: '+ss,ss.indexOf('live')>=0?'ok':'no']);
+  const sig=JSON.stringify(items);if(ul.dataset.sig===sig)return;ul.dataset.sig=sig;ul.textContent='';
+  for(const[t,c]of items){const li=document.createElement('li');li.className='chip '+c;li.textContent=t;ul.appendChild(li)}
+  $('btnFlip').hidden=!cams.side}
+
+/* ================= rendering ================= */
+const cv=$('scene'),ctx=cv.getContext('2d');const V={w:0,h:0,dpr:1,f:0,cx:0,hy:0};
+function resize(){V.dpr=Math.min(2,window.devicePixelRatio||1);V.w=cv.clientWidth||innerWidth;V.h=cv.clientHeight||innerHeight;cv.width=Math.round(V.w*V.dpr);cv.height=Math.round(V.h*V.dpr);V.f=Math.min(V.h*.95,V.w*.9);V.cx=V.w/2;V.hy=V.h*.34}
+addEventListener('resize',resize);
+const RANGE=(()=>{const r=rng(9),mk=(n,lo,hi)=>{const a=[];for(let i=0;i<=n;i++)a.push(lerp(lo,hi,r())*(i%2?1:.55));return a};return{far:mk(14,.35,1),near:mk(10,.25,.8)}})();
+function drawRange(pts,base,amp,col,par){const w=V.w,n=pts.length-1,off=-cam.x*par;ctx.beginPath();ctx.moveTo(-60,base);for(let i=0;i<=n;i++)ctx.lineTo(-60+off+(w+120)*i/n,base-pts[i]*amp);ctx.lineTo(w+60,base);ctx.closePath();ctx.fillStyle=col;ctx.fill()}
+function pr(x,y,z){const k=V.f/(z-cam.z);return[V.cx+(x-cam.x)*k,V.hy+(cam.h-y)*k,k]}
+function drawTree(t){const[x,y,k]=pr(t.x,0,t.z);const h=t.h*k,w=h*.42;if(x<-w||x>V.w+w)return;ctx.fillStyle='#3b2a1c';ctx.fillRect(x-w*.07,y-h*.18,w*.14,h*.18);
+  for(let i=0;i<3;i++){const yy=y-h*(.14+i*.27),ww=w*(1-i*.24),hh=h*.42;ctx.beginPath();ctx.moveTo(x-ww/2,yy);ctx.lineTo(x,yy-hh);ctx.lineTo(x+ww/2,yy);ctx.closePath();ctx.fillStyle='#173d33';ctx.fill();
+    ctx.beginPath();ctx.moveTo(x-ww*.28,yy-hh*.44);ctx.lineTo(x,yy-hh);ctx.lineTo(x+ww*.2,yy-hh*.6);ctx.closePath();ctx.fillStyle='#eaf3f9';ctx.fill()}}
+function drawGate(g,i){const L=G.L,zr=g.z-cam.z,k=V.f/zr,y=V.hy+cam.h*k,col=g.hit===false?'#7c8794':g.red?'#e23a2e':'#1e63d6',isNext=i===G.next;
+  ctx.globalAlpha=g.hit===true?.4:1;
+  if(isNext&&zr>2){const a=pr(g.x-L.door/2,0,g.z-1.6),b=pr(g.x+L.door/2,0,g.z-1.6),c=pr(g.x+L.door/2,0,g.z+1.6),d=pr(g.x-L.door/2,0,g.z+1.6);ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.lineTo(c[0],c[1]);ctx.lineTo(d[0],d[1]);ctx.closePath();ctx.fillStyle=g.red?'rgba(226,58,46,.28)':'rgba(30,99,214,.28)';ctx.fill()}
+  for(const s of[-1,1]){const x=V.cx+(g.x+s*L.door/2-cam.x)*k,pw=Math.max(2,.09*k),ph=1.9*k;ctx.fillStyle=col;ctx.fillRect(x-pw/2,y-ph,pw,ph);ctx.fillRect(s<0?x-.8*k:x,y-ph,.8*k,.55*k);
+    ctx.fillStyle='rgba(245,249,252,.9)';ctx.fillRect(s<0?x-.8*k:x,y-ph+.2*k,.8*k,.1*k)}
+  ctx.globalAlpha=1}
+function drawFinish(){const z=G.finish,zr=z-cam.z;if(zr<1.5||zr>260)return;const k=V.f/zr,y=V.hy+cam.h*k,xl=V.cx+(-7-cam.x)*k,xr=V.cx+(7-cam.x)*k,ph=4.2*k,bh=1*k;
+  ctx.fillStyle='#0b1b2e';ctx.fillRect(xl-.1*k,y-ph,.2*k,ph);ctx.fillRect(xr-.1*k,y-ph,.2*k,ph);ctx.fillStyle='#e23a2e';ctx.fillRect(xl,y-ph,xr-xl,bh);
+  if(bh>12){ctx.fillStyle='#f5f9fc';ctx.font='900 '+Math.round(bh*.82)+'px "Big Shoulders Display","Arial Narrow",sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('FINISH',(xl+xr)/2,y-ph+bh*.54)}}
+function avatarPose(){const ft=frontT(),sc=App.screen;
+  if(App.input==='cam'&&ft&&ft.m.ok&&sc!=='menu'&&sc!=='calib'){const m=ft.m;return{leg:clamp(m.hip/.075,-1.4,1.4)*.4,q:Math.abs(m.hip)>.012?clamp(m.sh/m.hip,-.6,1.9):1,flex:clamp(m.flex,.62,1.05),up:m.flex>1.08}}
+  return{leg:G.s*.42,q:.25,flex:.87-.04*Math.abs(G.s),up:false}}
+function line(x1,y1,x2,y2,w,col){ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.lineWidth=w;ctx.strokeStyle=col;ctx.stroke()}
+function drawSkier(px,py,k){
+  const p=avatarPose(),lf=clamp(1-(1-p.flex)*1.9,.5,1.03),legL=.9*k*lf,torL=.62*k*clamp(1-(1-p.flex)*.5,.72,1.02);
+  const hx=Math.sin(p.leg)*legL,hy=-Math.cos(p.leg)*legL,dx=clamp(hx*p.q-hx,-torL*.8,torL*.8),sx=hx+dx,sy=hy-Math.sqrt(torL*torL-dx*dx),sp=Math.sin(G.psi);
+  ctx.save();ctx.translate(px,py);ctx.lineCap='round';ctx.lineJoin='round';
+  ctx.fillStyle='rgba(60,95,130,.28)';ctx.beginPath();ctx.ellipse(hx*.3,.06*k,.62*k,.13*k,0,0,7);ctx.fill();
+  for(const s of[-1,1]){const fx=s*.17*k;line(fx-sp*.5*k,.14*k,fx+sp*.62*k,-.52*k,.075*k,'#0b1b2e')}
+  for(const p2 of G.particles){ctx.globalAlpha=clamp(p2.life*1.6,0,.9);ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(p2.x*k,p2.y*k,(.05+.12*(1-p2.life))*k,0,7);ctx.fill()}ctx.globalAlpha=1;
+  for(const s of[-1,1]){const fx=s*.17*k,kx=(fx+hx+s*.09*k)/2+Math.sin(p.leg)*.1*k,ky=hy*.52;ctx.beginPath();ctx.moveTo(fx,0);ctx.lineTo(kx,ky);ctx.lineTo(hx+s*.1*k,hy);ctx.lineWidth=.19*k;ctx.strokeStyle='#16304f';ctx.stroke();
+    ctx.fillStyle='#0b1b2e';ctx.fillRect(fx-.1*k,-.16*k,.2*k,.2*k)}
+  for(const s of[-1,1]){const ax=sx+s*.2*k,ay=sy+.08*k,hxn=p.up?sx+s*.34*k:sx+s*.46*k,hyn=p.up?sy-.55*k:sy+.42*k;
+    if(!p.up)line(hxn,hyn,hxn+s*.12*k,.05*k,.03*k,'#0b1b2e');line(ax,ay,hxn,hyn,.13*k,'#e0a91f')}
+  line(hx,hy,sx,sy+.06*k,.4*k,'#ffc533');line(sx-.17*k,sy+.07*k,sx+.17*k,sy+.07*k,.2*k,'#ffc533');
+  line(hx-.11*k,hy,hx+.11*k,hy,.2*k,'#16304f');
+  ctx.fillStyle='#f5f9fc';ctx.beginPath();ctx.arc(sx+dx*.2,sy-.2*k,.14*k,0,7);ctx.fill();ctx.lineWidth=.035*k;ctx.strokeStyle='#0b1b2e';ctx.stroke();
+  line(sx+dx*.2-.13*k,sy-.2*k,sx+dx*.2+.13*k,sy-.2*k,.045*k,'#e23a2e');
+  ctx.restore()}
+function render(dt){
+  const w=V.w,h=V.h,hy=V.hy,f=V.f;ctx.setTransform(V.dpr,0,0,V.dpr,0,0);
+  cam.x=lerp(cam.x,G.x*.86,1-Math.exp(-dt*5));cam.z=G.z-6;
+  let g=ctx.createLinearGradient(0,0,0,hy);g.addColorStop(0,'#3f7fb8');g.addColorStop(1,'#d5e9f6');ctx.fillStyle=g;ctx.fillRect(0,0,w,hy+1);
+  drawRange(RANGE.far,hy+2,h*.2,'#a9c5dc',.6);drawRange(RANGE.near,hy+2,h*.13,'#7fa3c2',1.4);
+  g=ctx.createLinearGradient(0,hy,0,h);g.addColorStop(0,'#cfe1ee');g.addColorStop(.22,'#eaf2f8');g.addColorStop(1,'#ffffff');ctx.fillStyle=g;ctx.fillRect(0,hy,w,h-hy);
+  for(const s of[-1,1]){const a=pr(s*HW,0,cam.z+1.4),b=pr(s*HW,0,cam.z+500),ex=s<0?-20:w+20;ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.lineTo(ex,b[1]);ctx.lineTo(ex,h+20);ctx.lineTo(a[0],h+20);ctx.closePath();ctx.fillStyle='rgba(143,176,201,.34)';ctx.fill()}
+  ctx.fillStyle='rgba(120,160,195,.15)';
+  for(let z=Math.floor((cam.z+1.4)/5)*5;z<cam.z+150;z+=5){const a=Math.max(z,cam.z+1.4),b=z+2.2;if(b<=a)continue;const ya=hy+cam.h*f/(a-cam.z),yb=hy+cam.h*f/(b-cam.z);ctx.fillRect(0,yb,w,ya-yb)}
+  const items=[];
+  for(const t of G.trees){const zr=t.z-cam.z;if(zr>1.5&&zr<190)items.push([t.z,0,t])}
+  for(let z=Math.ceil((cam.z+1.5)/10)*10;z<cam.z+160;z+=10)items.push([z,1,null]);
+  G.gates.forEach((gt,i)=>{const zr=gt.z-cam.z;if(zr>1.5&&zr<230)items.push([gt.z,2,gt,i])});
+  items.push([G.finish,3,null]);items.push([G.z,4,null]);
+  items.sort((a,b)=>b[0]-a[0]);
+  for(const it of items){
+    if(it[1]===0)drawTree(it[2]);
+    else if(it[1]===1){for(const s of[-1,1]){const[x,y,k]=pr(s*HW,0,it[0]);ctx.fillStyle='#ff7a1a';ctx.fillRect(x-.04*k,y-1.1*k,.08*k,1.1*k);ctx.fillRect(s<0?x:x-.5*k,y-1.1*k,.5*k,.28*k)}}
+    else if(it[1]===2)drawGate(it[2],it[3]);
+    else if(it[1]===3)drawFinish();
+    else{const[x,y,k]=pr(G.x,0,G.z);drawSkier(x,y,k);
+      ctx.textAlign='center';ctx.textBaseline='middle';for(const p of G.pops){ctx.globalAlpha=clamp(p.life*2,0,1);ctx.font='900 '+Math.round(V.h*.07)+'px "Big Shoulders Display","Arial Narrow",sans-serif';ctx.lineWidth=6;ctx.strokeStyle='#0b1b2e';const yy=y-1.95*k-(1.1-p.life)*V.h*.08;ctx.strokeText(p.txt,x,yy);ctx.fillStyle=p.col;ctx.fillText(p.txt,x,yy)}ctx.globalAlpha=1}}
+  for(const p of G.particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=6*dt;p.life-=dt}G.particles=G.particles.filter(p=>p.life>0);
+  if(App.screen==='menu'||App.screen==='calib'){ctx.fillStyle='rgba(11,27,46,.1)';ctx.fillRect(0,0,w,h)}}
+
+/* ================= photoreal view =================
+   scene.js draws the slope. This hands it the skier's position and body shape each frame. If it cannot run, the simple view above takes over. */
+const R3={on:false,dead:false,ema:16,hold:0};
+async function start3(){const el=$('load3');if(!window.Scene3D){R3.dead=true;el.hidden=true;return}
+  Scene3D.dpr=Math.min(1.5,window.devicePixelRatio||1);$('gl').addEventListener('webglcontextlost',e=>{e.preventDefault();R3.on=false;R3.dead=true;$('gl').classList.remove('on')});
+  try{await Scene3D.init($('gl'),p=>{el.textContent='Loading the mountain '+Math.round(p*100)+'%'});R3.on=true;el.hidden=true;$('gl').classList.add('on')}
+  catch(e){R3.dead=true;R3.err=String(e&&e.message||e);el.textContent='This browser cannot show the realistic view, so you get the simple one. Chrome on a laptop or desktop works best.';setTimeout(()=>{el.hidden=true},9000)}}
+/* Your movements are a few centimetres, so they are drawn larger. Legs and a lean INTO the turn get the same enlargement, so tipping
+   over looks like tipping over. A lean AWAY from the turn is enlarged less, because a waist only bends so far. */
+const B3={leg:0,lean:0,flex:.85,bal:0,v:{leg:0,lean:0,flex:0,bal:0}};
+function body3(p,live,side,dt){
+  let leg=p.leg*1.25,lean=leg*-.14,flex=.80-.05*Math.abs(G.s);const m=live&&frontT()&&frontT().m;
+  if(m){const bs=frontT().bias||0,h=clamp(m.hip-bs,-.14,.14),sg=h<0?-1:1,w=clamp((Math.abs(h)-.01)/.02,0,1),bend=clamp((m.sh-m.hip)*3.56,-.35,.35)*sg*clamp(((m.conf||0)-.3)/.4,0,1);leg=h/.075*.48;lean=sg*(bend>0?bend*lerp(1.6,3.2,w):Math.max(bend*lerp(1.6,.8,w),-.17));flex=clamp(p.flex,.68,1.02)}
+  /* a weighted follow: the body speeds up and slows down, it never snaps */
+  const go=(k,to,w)=>{for(let i=0;i<2;i++){const d=dt/2;B3.v[k]+=((to-B3[k])*w*w-2*w*.92*B3.v[k])*d;B3[k]+=B3.v[k]*d}};
+  go('leg',leg,12);go('lean',clamp(lean,-.7,.7),10);go('flex',flex,8);go('bal',side?clamp(side.c-.01,-.08,.08):0,7);
+  return{leg:B3.leg,lean:B3.lean,q:p.q,flex:B3.flex,up:p.up,bal:B3.bal}}
+function draw3(dt,raw){
+  const p=avatarPose(),g=G.gates[G.next],side=sideNow();const live=App.input==='cam'&&App.screen!=='menu'&&App.screen!=='calib'&&App.screen!=='log';
+  Scene3D.draw({x:G.x,z:G.z,psi:G.psi,v:G.v,s:G.s,t:performance.now()/1000,dt,gates:G.gates,door:G.L.door,finish:G.finish,look:g?clamp((g.x-G.x)/Math.max(6,g.z-G.z)*1.2,-.5,.5):0,
+    pose:body3(p,live,side,dt)});
+  /* keep it smooth: trade resolution for frame rate */
+  R3.ema+=(Math.min(raw,120)-R3.ema)*.05;R3.hold-=raw;if(R3.hold<=0){if(R3.ema>23&&Scene3D.scale>.45){Scene3D.scale=Math.max(.45,Scene3D.scale*.85);R3.hold=1500}else if(R3.ema<12.5&&Scene3D.scale<1){Scene3D.scale=Math.min(1,Scene3D.scale*1.1);R3.hold=4000}}
+  const mk=$('mark3'),racing=App.screen==='run'||App.screen==='count'||App.screen==='ready',q=racing&&g?Scene3D.project(g.x,g.z,2.1):null;mk.hidden=!q;if(q)mk.style.transform='translate('+(q[0]*V.w).toFixed(1)+'px,'+(q[1]*V.h).toFixed(1)+'px) translate(-50%,-100%)';
+  const po=G.pops[G.pops.length-1],pe=$('pops3');pe.hidden=!po;if(po){const c=Scene3D.project(G.x,G.z,2.0+(1.1-po.life)*.5);pe.textContent=po.txt;pe.style.color=po.col;pe.style.opacity=clamp(po.life*2,0,1);if(c)pe.style.transform='translate('+(c[0]*V.w).toFixed(1)+'px,'+(c[1]*V.h).toFixed(1)+'px) translate(-50%,-100%)'}}
+
+/* ================= side-camera device ================= */
+let sdFacing='user',pubT=0,pubN=0;
+async function enterSideDev(){audio();closeCam('front');closeCam('side');App.input='keys';show('sidedev');$('sdMsg').textContent='Starting camera';$('sdSub').textContent='';
+  try{await openCam('side',null,sdFacing)}catch(e){$('sdMsg').textContent='Camera not available';$('sdSub').textContent='Allow the camera and try again. In the Claude mobile app the camera cannot be shared with this page, so open it in your phone browser instead.';return}
+  sideCal=new Calib([cams.side.tracker],p=>{const M=$('sdMsg'),S=$('sdSub');
+    if(p==='clear'){M.textContent='Step out of view: '+Math.max(1,sideCal?sideCal.sec:8);S.textContent='Scanning the backdrop. Nobody in the picture, please.'}
+    else if(p==='scan'){M.textContent='Scanning';S.textContent='Stay out of the picture.'}
+    else if(p==='stand'){M.textContent='Step in, stand tall';S.textContent='Side-on to this camera, facing the game screen. Hold still for a moment.';say('Side camera scanned. Step in and stand tall.')}
+    else if(p==='live'){M.textContent='Side view live';S.textContent='You can go and play. If forward and back look swapped on the game, press Flip direction.';say('Side camera ready.')}});
+  sideCal.start(8);try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(()=>{})}catch(e){}}
+function sideDevTick(dt){
+  const c=cams.side;if(!c||!sideCal)return;sideCal.tick(dt);c.tracker.drawPreview($('sdPrev'));
+  const t=c.tracker,m=t.m,ul=$('sdChips'),items=[[room?'Linked to the game channel':(SOLO?'Phone link is off on this site':'Not linked: open this page under the same account on both devices'),room?'ok':'no'],[t.bg?'Backdrop scanned':'Backdrop not scanned','' + (t.bg?'ok':'')],[m.ok?'Tracking you':'Not tracking',m.ok?'ok':'no'],['Facing '+(t.dir>0?'right':'left')+' of picture','']];
+  const sig=JSON.stringify(items);if(ul.dataset.sig!==sig){ul.dataset.sig=sig;ul.textContent='';for(const[x,cl]of items){const li=document.createElement('li');li.className='chip '+cl;li.textContent=x;ul.appendChild(li)}}
+  pubT+=dt;if(room&&pubT>.08){pubT=0;const r3=v=>Math.round(v*1000)/1000;try{const pz=room.presence({sc:{ph:sideCal.phase,ok:!!m.ok,c:r3(m.c),phi:Math.round(m.phi),fx:r3(m.flex),n:++pubN}});if(pz&&pz.catch)pz.catch(()=>{})}catch(e){}}}
+
+/* ================= main loop ================= */
+let last=0;
+function frame(ts){const raw=ts-last,dt=clamp(raw/1000||.016,.001,.05);last=ts;
+  for(const k of['front','side']){const c=cams[k];if(c)c.fresh=c.tracker.update(c.video)}
+  if(App.screen==='sidedev')sideDevTick(dt);
+  else{if(calib&&App.screen==='calib')calib.tick(dt);gameTick(dt);if(R3.on)draw3(dt,raw);else render(dt);hudTick();chipsTick();
+    if(!$('dock').hidden){if(cams.front)cams.front.tracker.drawPreview($('pipFront'));if(cams.side)cams.side.tracker.drawPreview($('pipSide'))}}
+  requestAnimationFrame(frame)}
+
+/* ================= wiring ================= */
+function start(saved){
+  if(saved&&saved.settings)Object.assign(settings,saved.settings);
+  const lv={green:'lvGreen',blue:'lvBlue',black:'lvBlack'};$(lv[settings.level]||'lvBlue').checked=true;
+  for(const k in lv)$(lv[k]).addEventListener('change',()=>{settings.level=k;saveSettings();resetRun(true)});
+  $('optSound').checked=settings.sound;$('optVoice').checked=settings.voice;$('optSens').value=settings.sens;
+  $('optSound').addEventListener('change',e=>{settings.sound=e.target.checked;saveSettings()});
+  $('optVoice').addEventListener('change',e=>{settings.voice=e.target.checked;saveSettings()});
+  $('optSens').addEventListener('input',e=>{settings.sens=+e.target.value;saveSettings()});
+  if(!Array.isArray(settings.players)||!settings.players.length)settings.players=[settings.who||'Player 1'];syncWho();
+  $('optTel').checked=settings.tel;$('optTel').addEventListener('change',e=>{settings.tel=e.target.checked;saveSettings()});
+  for(const id of['optWho','setWho'])$(id).addEventListener('change',e=>setWho(e.target.value));
+  $('btnSwap').addEventListener('click',()=>{audio();swapSkier()});$('btnLog').addEventListener('click',openLog);$('btnLogMenu').addEventListener('click',toMenu);
+  for(const id of['btnCheck','btnResCheck','btnCkAgain'])$(id).addEventListener('click',()=>Check.start());
+  $('btnCkBack').addEventListener('click',()=>enterReady(false));$('btnCkMenu').addEventListener('click',toMenu);
+  $('btnCam').addEventListener('click',()=>{App.goal='';startCamMode()});$('btnLearn').addEventListener('click',()=>{App.goal='lesson';startCamMode()});$('btnBasics').addEventListener('click',()=>Lesson.start());$('btnSkip').addEventListener('click',()=>Lesson.next(true));$('btnKeys').addEventListener('click',startKeys);$('btnSide').addEventListener('click',enterSideDev);
+  $('btnMenu').addEventListener('click',toMenu);$('btnResMenu').addEventListener('click',toMenu);
+  $('btnRescan').addEventListener('click',()=>{if(cams.front)beginCalib(5)});
+  $('btnGo').addEventListener('click',()=>{audio();if(App.screen==='ready')startCount()});
+  $('btnAgain').addEventListener('click',()=>{audio();enterReady(false);startCount()});
+  $('btnFlip').addEventListener('click',()=>{if(cams.side)cams.side.tracker.flip*=-1});
+  $('selFront').addEventListener('change',async e=>{settings.frontId=e.target.value;saveSettings();try{await openCam('front',settings.frontId)}catch(err){camError(err);return toMenu()}if(cams.side&&cams.side.id===cams.front.id){closeCam('side');settings.sideId='none';saveSettings()}await listDevices();beginCalib(5)});
+  $('selSide').addEventListener('change',async e=>{settings.sideId=e.target.value;saveSettings();closeCam('side');if(settings.sideId!=='none'&&cams.front&&settings.sideId!==cams.front.id){try{await openCam('side',settings.sideId)}catch(err){settings.sideId='none';saveSettings()}}await listDevices();if(cams.front)beginCalib(5)});
+  $('sdRescan').addEventListener('click',()=>{if(sideCal)sideCal.start(8)});
+  $('sdFlip').addEventListener('click',()=>{if(cams.side)cams.side.tracker.flip*=-1});
+  $('sdSwitch').addEventListener('click',()=>{sdFacing=sdFacing==='user'?'environment':'user';enterSideDev()});
+  $('sdStop').addEventListener('click',toMenu);
+  addEventListener('keydown',e=>{const k=e.key;if(k==='ArrowLeft'||k==='a'||k==='A')keys.l=true;else if(k==='ArrowRight'||k==='d'||k==='D')keys.r=true;
+    else if(k===' '||k==='Enter'){const tag=e.target&&e.target.tagName;if(tag==='BUTTON'||tag==='SELECT'||tag==='INPUT')return;if(App.screen==='ready'){audio();e.preventDefault();startCount()}else if(App.screen==='done'){audio();e.preventDefault();enterReady(false);startCount()}}
+    else if(k==='Escape'&&App.screen!=='menu')toMenu()});
+  addEventListener('keyup',e=>{const k=e.key;if(k==='ArrowLeft'||k==='a'||k==='A')keys.l=false;else if(k==='ArrowRight'||k==='d'||k==='D')keys.r=false});
+  const pt=e=>{ptr=(e.clientX-V.w/2)/(V.w*.28)};
+  const pads=[cv,$('gl')];for(const cv of pads){cv.addEventListener('pointerdown',e=>{if(App.input!=='keys')return;pt(e);if(App.screen==='ready'){audio();startCount()}});
+  cv.addEventListener('pointermove',e=>{if(ptr!=null)pt(e)});
+  for(const ev of['pointerup','pointercancel','pointerleave'])cv.addEventListener(ev,()=>{ptr=null})}
+  try{if(sessionStorage.getItem('dryland.askedCam')){sessionStorage.removeItem('dryland.askedCam');const n=$('camNote');n.hidden=false;n.textContent='If you just allowed the camera, press Start camera again.'}}catch(e){}
+  if(SOLO){$('btnSide').hidden=true;$('telHelp').textContent='Run data is body measurements, never pictures. It stays in this browser and is not sent anywhere.'}
+  resize();start3();resetRun(true);show('menu');renderBests();requestAnimationFrame(frame)}
+try{window.claude&&window.claude.hot&&window.claude.hot.snapshot&&window.claude.hot.snapshot(()=>({settings}))}catch(e){}
+window.__dryland={Lesson,R3,Tel,Store,Check,G,F,App,cams,settings,autoSteer,SilTracker};
+if(window.claude&&window.claude.hot&&window.claude.hot.ready)window.claude.hot.ready(start);else start((window.claude&&window.claude.hot&&window.claude.hot.data)||{});
+</script>
+</body>
+</html>
