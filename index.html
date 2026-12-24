@@ -176,16 +176,20 @@ legend,.lab{padding:0;font-size:13px;letter-spacing:.12em;text-transform:upperca
 }
 
 /* photoreal view */
+#loadbg{position:fixed;inset:0;overflow:hidden;pointer-events:none;transition:opacity .4s .5s}
+#loadbg::before{content:'';position:absolute;inset:-60px;background:url(data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA0JCgsKCA0LCgsODg0PEyAVExISEyccHhcgLikxMC4pLSwzOko+MzZGNywtQFdBRkxOUlNSMj5aYVpQYEpRUk//2wBDAQ4ODhMREyYVFSZPNS01T09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0//wAARCAAkAEADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDmEuJUfdESAh3cetdf/b4fVtPvJtoHkbZFXjk9f1rjg2236gZ7dPypHkKCLnk96tok9M0rUPt2mrPIp8zeykAe/H6VdKxkZ3L+dcBoN81s6xmRwrP07HP/AOoV0R1KMH/WA/jmqTJcbmu7Qg4yP51GxhELS7hsUEk+grMbUYx1JwBk4NZl9qomtZljIUA7TnupFNzsTyDNeuIxPcKwJwAvB9e9Ytnma6ihZsQ7svyOg/yKbqd1PcXBLyErjnae3Sn6fBFFZvPNwG4X1P0HcVm3o2WlbQ0bfww6ysJbgPETkYHI/OrEnhe2ZdqXEqjcTyAfwrcBpwrflRHMzCHhphgxXYDKQQWT/CrI0i/s9PkmW6LspzHHGpbcx7citXiklkmSCTyJHVtjYwe+DUyj2GpGFpOn3Osh5S62+3d1G5X+h9RmtSPwY0kBT7eqsZNxIhPT05NR+G7iext5rdlVgWSQCQZzlFz+ua6GLUom+WWHZ7xnGKzcGXzI5q58A3U11I6X8Oxu7Kc/lT38F6kLQW0d3bsBzuOev07V2MN1bEfLcf8AfTc/rVgFW5EgP0INQ7rQrQ5Badng/SiiuowFH3sVJRRQwK/S7jA4/dn+dWI/mkCtyKKKHsC3LIgjMpQrxtBzk1XuYViPyFvzooqE9SmtD//Z) center/cover;filter:blur(22px)}
+#loadbg.off{opacity:0}
 #gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;opacity:0;transition:opacity .6s}
 #gl.on{opacity:1}
 #mark3{position:absolute;left:0;top:0;width:0;height:0;border:1.5vmin solid transparent;border-top:2.2vmin solid var(--sun);border-bottom:0;filter:drop-shadow(0 .2vmin .3vmin rgba(4,12,22,.6));pointer-events:none;will-change:transform}
 #pops3{position:absolute;left:0;top:0;pointer-events:none;font-family:var(--display);font-weight:900;font-size:7vmin;line-height:1;text-shadow:0 .3vmin .8vmin rgba(4,12,22,.75);will-change:transform}
-#load3{position:absolute;right:16px;bottom:16px;background:var(--ink);color:var(--snow);padding:8px 14px;font-variant-numeric:tabular-nums;font-weight:600}
+#load3{position:absolute;max-width:min(400px,46vw);right:16px;bottom:16px;background:var(--ink);color:var(--snow);padding:8px 14px;font-variant-numeric:tabular-nums;font-weight:600}
 </style>
 </head>
 <body>
 <canvas id="scene" aria-label="Downhill view of the slalom course"></canvas>
 
+<div id="loadbg" aria-hidden="true"></div>
 <canvas id="gl" aria-hidden="true"></canvas>
 <div id="mark3" hidden></div><div id="pops3" hidden></div>
 <p id="load3" role="status">Loading the mountain</p>
@@ -513,7 +517,7 @@ function sideStatus(){if(cams.side){const t=cams.side.tracker;return t.m.ok?'liv
 const LEVELS={
   green:{help:.25,name:'Green',v:8.5,dz:27,amp:[1.8,2.8],door:6.4,k:1.5,gates:20,seed:11},
   blue:{help:.4,name:'Blue',v:11,dz:24,amp:[2.4,3.4],door:5.2,k:1.9,gates:28,seed:23},
-  black:{help:.3,name:'Black',v:13,dz:24,amp:[2.6,3.6],door:4.6,k:2.2,gates:36,seed:37}};
+  black:{help:.3,name:'Black',v:13,dz:20,look:1,amp:[2.6,3.6],door:4.6,k:2.2,gates:42,seed:37}};
 const HW=11; /* half width of the groomed run, m */
 const G={L:LEVELS.blue,gates:[],trees:[],finish:0,x:0,psi:0,z:0,v:0,t:0,pen:0,next:0,cleared:0,s:0,particles:[],pops:[]};
 const cam={x:0,z:-6,h:2.6};
@@ -526,7 +530,8 @@ function step(dt,help){const L=G.L,e=help?G.s+(guideSteer()-G.s)*help:G.s;G.psi+
   if(Math.abs(G.x)>HW-1){G.x=clamp(G.x,-(HW-1),HW-1);G.psi*=.6}}
 /* the smooth line through the gates, and which way to steer now to be on it a second and a half from here */
 function lineX(z){const g=G.gates;let a={x:0,z:0},b=null;for(const q of g){if(q.z>=z){b=q;break}a=q}if(!b)b={x:0,z:a.z+60};const u=clamp((z-a.z)/(b.z-a.z),0,1);return a.x+(b.x-a.x)*(.5-.5*Math.cos(Math.PI*u))}
-function guideSteer(){const d=G.L.v*1.5;return clamp((Math.atan2(lineX(G.z+d)-G.x,d)*1.7-G.psi)*2.4,-1,1)}
+/* The guide looks 1.5 s down the course to allow for reaction time. Black's gates are 1.5 s apart, so there it looks 1 s ahead. */
+function guideSteer(){const d=G.L.v*(G.L.look||1.5);return clamp((Math.atan2(lineX(G.z+d)-G.x,d)*1.7-G.psi)*2.4,-1,1)}
 function autoSteer(){const g=G.gates[G.next];if(!g)return clamp(-G.psi*2,-1,1);const d=Math.max(g.z-G.z,5);return clamp((Math.atan2(g.x-G.x,d)*1.7-G.psi)*2.4,-1,1)}
 function gatesTick(scored){const g=G.gates[G.next];if(!g||G.z<g.z)return;const ok=Math.abs(G.x-g.x)<=G.L.door/2;g.hit=ok;G.next++;
   if(!scored)return;Tel.gate(g,ok);if(ok){G.cleared++;beep(1175,.09,'triangle')}else{G.pen+=1.5;beep(170,.28,'sawtooth',.1);pop('+1.5 s','#e23a2e')}}
@@ -753,6 +758,7 @@ function gameTick(dt){
   if(sc==='menu'||sc==='calib'||sc==='log'){G.v=G.L.v;step(dt);gatesTick(false);if(G.z>G.finish+12)resetRun(true);return}
   const raised=camIn&&m&&m.ok&&m.up;
   if(sc==='ready'){App.raiseT=raised?App.raiseT+dt:Math.max(0,App.raiseT-dt*1.2);if(camIn){const see=App.raiseT>.06;if(see!==App.see){App.see=see;banner(see?'Got it, hold':'Raise both hands to start',see?'':READY_SUB)}}if(App.raiseT>.32)startCount();return}
+  if(R3.wait&&(sc==='count'||sc==='lesson')){if(sc==='count'){App.countT=3;App.countS=4;banner('','Loading the mountain, one moment')}return}
   if(sc==='count'){if(camIn&&m&&m.ok&&cams.front.fresh)Tel.pre.push(m.hip);App.countT-=dt;const s=Math.ceil(App.countT);if(s!==App.countS){App.countS=s;if(s>0){banner(String(s),'',true);beep(660,.1)}}
     if(App.countT<=0){beep(1320,.35);if(camIn){ft.rehome(18);m.hip=m.sh=0;Tel.begin()}show('run')}return}
   if(sc==='run'){
@@ -898,10 +904,12 @@ function render(dt){
 
 /* ================= photoreal view =================
    scene.js draws the slope. This hands it the skier's position and body shape each frame. If it cannot run, the simple view above takes over. */
-const R3={on:false,dead:false,ema:16,hold:0};
+/* While the 3D files download, show a blurred still and hold the countdown. The simple view is only for
+   browsers that cannot do 3D, or a download that has made no progress for 20 s. */
+const R3={on:false,dead:false,ema:16,hold:0,t:performance.now(),get wait(){return !this.on&&!this.dead&&performance.now()-this.t<20000}};
 async function start3(){const el=$('load3');if(!window.Scene3D){R3.dead=true;el.hidden=true;return}
   Scene3D.dpr=Math.min(1.5,window.devicePixelRatio||1);$('gl').addEventListener('webglcontextlost',e=>{e.preventDefault();R3.on=false;R3.dead=true;$('gl').classList.remove('on')});
-  try{await Scene3D.init($('gl'),p=>{el.textContent='Loading the mountain '+Math.round(p*100)+'%'});R3.on=true;el.hidden=true;$('gl').classList.add('on')}
+  try{await Scene3D.init($('gl'),p=>{if(R3.dead)return;R3.t=performance.now();el.textContent='Loading the mountain '+Math.round(p*100)+'%'});R3.on=true;el.hidden=true;$('gl').classList.add('on')}
   catch(e){R3.dead=true;R3.err=String(e&&e.message||e);el.textContent='This browser cannot show the realistic view, so you get the simple one. Chrome on a laptop or desktop works best.';setTimeout(()=>{el.hidden=true},9000)}}
 /* Your movements are a few centimetres, so they are drawn larger. Legs and a lean INTO the turn get the same enlargement, so tipping
    over looks like tipping over. A lean AWAY from the turn is enlarged less, because a waist only bends so far. */
@@ -943,7 +951,7 @@ let last=0;
 function frame(ts){const raw=ts-last,dt=clamp(raw/1000||.016,.001,.05);last=ts;
   for(const k of['front','side']){const c=cams[k];if(c)c.fresh=c.tracker.update(c.video)}
   if(App.screen==='sidedev')sideDevTick(dt);
-  else{if(calib&&App.screen==='calib')calib.tick(dt);gameTick(dt);if(R3.on)draw3(dt,raw);else render(dt);hudTick();chipsTick();
+  else{if(calib&&App.screen==='calib')calib.tick(dt);gameTick(dt);const w=R3.wait;$('loadbg').classList.toggle('off',!w);if(R3.on)draw3(dt,raw);else if(!w)render(dt);hudTick();chipsTick();
     if(!$('dock').hidden){if(cams.front)cams.front.tracker.drawPreview($('pipFront'));if(cams.side)cams.side.tracker.drawPreview($('pipSide'))}}
   requestAnimationFrame(frame)}
 
